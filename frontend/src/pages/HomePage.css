@@ -239,7 +239,7 @@
 }
 
 .product__media {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 1 / 1;
     display: grid;
     place-items: center;
     color: #8f908d;
