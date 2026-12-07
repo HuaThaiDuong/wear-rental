@@ -1,17 +1,84 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api";
 
-export async function apiGet(path) {
-  const res = await fetch(API_BASE_URL + path);
-  if (!res.ok) {
-    let message = `Lỗi ${res.status}`;
-    try {
-      const data = await res.json();
-      if (data?.message) message = data.message;
-    } catch {
-      /* giữ message mặc định */
-    }
-    throw new Error(message);
-  }
-  return res.json();
+export const TOKEN_KEY = "rentwear_token";
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
 }
+
+export function setToken(token) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// Hàm xử lý khi token hết hạn / không hợp lệ (401)
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
+}
+
+async function request(method, path, body) {
+  const headers = {};
+  const init = { method, headers };
+
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+
+  const token = getToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  let res;
+  try {
+    res = await fetch(API_BASE_URL + path, init);
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ");
+  }
+
+  if (res.status === 204) return null;
+  if (res.ok) return res.json();
+
+  let code = "UNKNOWN";
+  let message = `Lỗi ${res.status}`;
+  try {
+    const data = await res.json();
+    if (data?.code) code = data.code;
+    if (data?.message) message = data.message;
+  } catch {
+    // Giữ code/message mặc định nếu không đọc được JSON
+  }
+
+  // Chỉ xóa token và gọi handler khi 401 mà request có gửi kèm token
+  if (res.status === 401 && token) {
+    clearToken();
+    if (unauthorizedHandler) unauthorizedHandler();
+  }
+
+  throw new ApiError(res.status, code, message);
+}
+
+export const api = {
+  get: (path) => request("GET", path),
+  post: (path, body) => request("POST", path, body),
+  put: (path, body) => request("PUT", path, body),
+  del: (path) => request("DELETE", path),
+};
+
+// Giữ export apiGet cho các component ở trang chủ đang dùng
+export const apiGet = api.get;

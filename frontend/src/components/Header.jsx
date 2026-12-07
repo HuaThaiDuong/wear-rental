@@ -1,20 +1,19 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 import Icon from "./Icon.jsx";
 import usthLogo from "../assets/usth-logo.png";
 
-export default function Header({ onNavigate, role = "" }) {
+export default function Header() {
   const [showPartnerLogo, setShowPartnerLogo] = useState(false);
-  const go = (event, path) => {
-    if (!onNavigate) return;
-    event.preventDefault();
-    onNavigate(path);
-  };
+  const { user, loading } = useAuth();
+
   return (
     <header className="header">
       <div className="container header__inner">
-        <a href="/" onClick={(event) => go(event, "/")} className="logo" aria-label="RentWear - trang chủ">
+        <Link to="/" className="logo" aria-label="RentWear - trang chủ">
           rent<b>wear</b>
-        </a>
+        </Link>
         <div className="header__actions">
           {/* TODO: mở dropdown danh sách cửa hàng khi có API */}
           <button type="button" className="btn-ghost" aria-haspopup="listbox">
@@ -22,10 +21,16 @@ export default function Header({ onNavigate, role = "" }) {
             <span className="header__store-label">Chọn cửa hàng</span>
             <Icon name="i-chevron-down" size={14} />
           </button>
-          <a href="/cart.html" onClick={(event) => go(event, "/cart.html")} className="btn-ghost btn-ghost--icon" aria-label="Đơn thuê">
+          <Link to="/orders" className="btn-ghost btn-ghost--icon" aria-label="Đơn thuê">
             <Icon name="i-cart" size={18} />
-          </a>
-          {role ? <a href="/profile.html" onClick={(event) => go(event, "/profile.html")} className="btn-white">Tài khoản</a> : <a href="/login.html" onClick={(event) => go(event, "/login.html")} className="btn-white">Đăng nhập</a>}
+          </Link>
+          {!loading && (
+            user ? (
+              <Link className="btn-white" to="/account/profile">{user.fullName}</Link>
+            ) : (
+              <Link className="btn-white" to="/login">Đăng nhập</Link>
+            )
+          )}
           <button type="button" className="header__partner-logo-button" aria-label="Phóng to logo USTH" onClick={() => setShowPartnerLogo(true)}>
             <img className="header__partner-logo" src={usthLogo} alt="USTH Vietnam France University" />
           </button>
