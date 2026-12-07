@@ -1,0 +1,124 @@
+package com.rentwear.security;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+
+import com.rentwear.common.ErrorResponse;
+
+import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Đăng nhập bằng JWT (HS256, khóa app.jwt.secret), không session.
+ * Luật đường dẫn theo contract auth mục 2: chỉ GET danh mục/sản phẩm/cửa hàng/ảnh là public.
+ * Lỗi 401/403 ở tầng filter (GlobalExceptionHandler không bắt được) trả JSON { code, message }.
+ */
+@Configuration
+public class SecurityConfig {
+
+    private final SecretKey jwtKey;
+    private final ObjectMapper objectMapper;
+
+    public SecurityConfig(@Value("${app.jwt.secret}") String secret, ObjectMapper objectMapper) {
+        this.jwtKey = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        this.objectMapper = objectMapper;
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // Có token nhưng hỏng/sai chữ ký/hết hạn → OAuth2AuthenticationException; không gửi token → lỗi khác
+        AuthenticationEntryPoint unauthorized = (request, response, ex) -> writeError(response,
+                HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                ex instanceof OAuth2AuthenticationException
+                        ? "Phiên đăng nhập đã hết hạn hoặc không hợp lệ"
+                        : "Vui lòng đăng nhập");
+        AccessDeniedHandler forbidden = (request, response, ex) -> writeError(response,
+                HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này");
+
+        http
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                // Dùng CorsConfig có sẵn, để preflight và lỗi 401/403 vẫn có header CORS
+                .cors(Customizer.withDefaults())
+                // Xét từ trên xuống, dòng đầu tiên khớp thì áp dụng
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**",
+                                "/api/stores/**", "/api/health", "/images/**").permitAll()
+                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/me", "/api/me/**").authenticated()
+                        .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(o -> o
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint(unauthorized))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(unauthorized)
+                        .accessDeniedHandler(forbidden));
+        return http.build();
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    JwtEncoder jwtEncoder() {
+        return NimbusJwtEncoder.withSecretKey(jwtKey).build();
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder() {
+        return NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    // Claim "role" (vd "ADMIN") → quyền "ROLE_ADMIN", để dùng hasRole("ADMIN")
+    private static JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName("role");
+        roles.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        return converter;
+    }
+
+    private void writeError(HttpServletResponse response, HttpStatus status, String code, String message)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/json;charset=UTF-8");
+        objectMapper.writeValue(response.getOutputStream(), new ErrorResponse(code, message));
+    }
+}

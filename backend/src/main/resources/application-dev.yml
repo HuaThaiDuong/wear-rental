@@ -3,3 +3,8 @@ spring:
   flyway:
     # Chạy thêm dữ liệu mẫu trong db/seed
     locations: classpath:db/migration,classpath:db/seed
+
+app:
+  jwt:
+    # Chỉ dùng ở dev. Prod đặt biến môi trường JWT_SECRET
+    secret: dev-only-secret-rentwear-change-me-0123456789
