@@ -10,12 +10,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.common.ApiException;
+import com.rentwear.security.SecurityConfig;
 
-@WebMvcTest(ProductController.class)
+// Có SecurityConfig: các test dưới gọi không kèm token, nên kiểm luôn "GET /api/products không cần token → 200"
+@WebMvcTest(value = ProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
+@Import(SecurityConfig.class)
 class ProductControllerTest {
     @Autowired
     private MockMvc mockMvc;
