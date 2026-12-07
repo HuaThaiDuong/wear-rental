@@ -1,0 +1,250 @@
+[
+ {
+  "out": "vay-cuoi-duoi-ca-satin-tre-vai-1.webp",
+  "src": "1.webp"
+ },
+ {
+  "out": "vay-cuoi-xoe-cong-chua-tulle-1.webp",
+  "src": "2.webp"
+ },
+ {
+  "out": "vay-di-ban-tulle-tre-vai-1.webp",
+  "src": "3.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-1.webp",
+  "src": "vest-den.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-2.webp",
+  "src": "6.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-3.webp",
+  "src": "vest-xanh-navy.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-4.webp",
+  "src": "vest-xanh-than.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-5.webp",
+  "src": "vest-ghi-xam.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-6.webp",
+  "src": "vest-ghi-toi.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-7.webp",
+  "src": "vest-chi-dam.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-8.webp",
+  "src": "vest-trang.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-9.webp",
+  "src": "vest-kem.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-10.webp",
+  "src": "vest-hong.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-11.webp",
+  "src": "vest-xanh-com.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-12.webp",
+  "src": "vest-xanh-ngoc.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-13.webp",
+  "src": "4.webp"
+ },
+ {
+  "out": "vest-nam-6-cuc-dang-om-14.webp",
+  "src": "size-vest.png",
+  "trim": true
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-1.webp",
+  "src": "vest-soc-than.webp"
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-2.webp",
+  "src": "vest-soc-den.webp"
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-3.webp",
+  "src": "vest-soc-ghi.webp"
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-4.webp",
+  "src": "vest-o-xanh.webp"
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-5.webp",
+  "src": "vest-o-den.webp"
+ },
+ {
+  "out": "vest-nam-ke-soc-caro-6.webp",
+  "src": "size-vest.png",
+  "trim": true
+ },
+ {
+  "out": "ao-dai-lua-hong-choang-cape-1.webp",
+  "src": "7.webp"
+ },
+ {
+  "out": "ao-dai-cach-tan-do-do-theu-hoa-1.webp",
+  "src": "9.webp"
+ },
+ {
+  "out": "ao-dai-trang-truyen-thong-1.webp",
+  "src": "10.webp"
+ },
+ {
+  "out": "ao-dai-bau-hong-dao-tay-loe-1.webp",
+  "src": "11.webp"
+ },
+ {
+  "out": "ao-dai-lua-to-tron-1.webp",
+  "src": "8.webp"
+ },
+ {
+  "out": "dam-da-hoi-den-co-yem-duoi-ca-1.webp",
+  "src": "12.webp"
+ },
+ {
+  "out": "dam-da-hoi-ren-kem-choang-cape-1.webp",
+  "src": "13.webp"
+ },
+ {
+  "out": "dam-da-hoi-tulle-xanh-pastel-1.webp",
+  "src": "14.webp"
+ },
+ {
+  "out": "han-phuc-co-trang-do-trang-1.webp",
+  "src": "17.webp"
+ },
+ {
+  "out": "hoa-trang-halloween-bong-ma-1.webp",
+  "src": "16.webp"
+ },
+ {
+  "out": "vest-be-trai-no-co-1.webp",
+  "src": "19.webp"
+ },
+ {
+  "out": "ao-dai-be-gai-voan-do-1.webp",
+  "src": "20.webp"
+ },
+ {
+  "out": "vay-cong-chua-be-gai-do-1.webp",
+  "src": "18.webp"
+ },
+ {
+  "out": "vuong-mien-co-dau-dinh-da-1.webp",
+  "src": "21.webp"
+ },
+ {
+  "out": "khan-voan-co-dau-vien-ren-1.webp",
+  "src": "22.webp"
+ },
+ {
+  "out": "no-co-den-ban-lon-1.webp",
+  "src": "23.webp"
+ },
+ {
+  "out": "co-ren-choang-vai-tua-ngoc-1.webp",
+  "src": "24.webp"
+ },
+ {
+  "out": "combo-cuoi-co-dau-chu-re-1.webp",
+  "compose": [
+   {
+    "src": "2.webp"
+   },
+   {
+    "src": "vest-den.webp"
+   }
+  ]
+ },
+ {
+  "out": "combo-cuoi-co-dau-chu-re-2.webp",
+  "src": "2.webp"
+ },
+ {
+  "out": "combo-cuoi-co-dau-chu-re-3.webp",
+  "src": "vest-den.webp"
+ },
+ {
+  "out": "combo-cuoi-co-dau-chu-re-4.webp",
+  "src": "22.webp"
+ },
+ {
+  "out": "combo-ao-dai-tet-me-be-1.webp",
+  "compose": [
+   {
+    "src": "9.webp"
+   },
+   {
+    "src": "20.webp"
+   }
+  ]
+ },
+ {
+  "out": "combo-ao-dai-tet-me-be-2.webp",
+  "src": "9.webp"
+ },
+ {
+  "out": "combo-ao-dai-tet-me-be-3.webp",
+  "src": "20.webp"
+ },
+ {
+  "out": "combo-vest-bo-be-trai-navy-1.webp",
+  "compose": [
+   {
+    "src": "vest-xanh-than.webp"
+   },
+   {
+    "src": "19.webp",
+    "crop": [
+     0,
+     48,
+     338,
+     1024
+    ]
+   }
+  ]
+ },
+ {
+  "out": "combo-vest-bo-be-trai-navy-2.webp",
+  "src": "vest-xanh-than.webp"
+ },
+ {
+  "out": "combo-vest-bo-be-trai-navy-3.webp",
+  "src": "19.webp"
+ },
+ {
+  "out": "combo-da-hoi-ren-vuong-mien-1.webp",
+  "compose": [
+   {
+    "src": "13.webp"
+   },
+   {
+    "src": "21.webp"
+   }
+  ]
+ },
+ {
+  "out": "combo-da-hoi-ren-vuong-mien-2.webp",
+  "src": "13.webp"
+ },
+ {
+  "out": "combo-da-hoi-ren-vuong-mien-3.webp",
+  "src": "21.webp"
+ }
+]

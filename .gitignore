@@ -31,3 +31,7 @@ out/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ===== Dữ liệu làm việc (ảnh gốc, ghi chú) =====
+manual-images/
+state/

@@ -34,6 +34,10 @@ public class ProductItem {
     @Column(nullable = false, length = 10)
     private ProductSize size;
 
+    // NULL nếu sản phẩm chỉ có 1 màu
+    @Column(length = 30)
+    private String color;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ProductItemStatus status;
