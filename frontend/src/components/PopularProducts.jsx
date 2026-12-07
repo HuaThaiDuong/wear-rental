@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiGet } from "../api/client.js";
 import { formatVND } from "../utils/format.js";
 import Icon from "./Icon.jsx";
 
 function ProductCard({ product: p }) {
   return (
-    <a className="product" href={`product.html?id=${encodeURIComponent(p.id)}`}>
+    <Link className="product" to={`/product?id=${encodeURIComponent(p.id)}`}>
       <div className="product__media">
         {p.image ? (
           <img src={p.image} alt={p.name} loading="lazy" />
@@ -27,7 +28,7 @@ function ProductCard({ product: p }) {
           )}
         </div>
       </div>
-    </a>
+    </Link>
   );
 }
 
@@ -68,10 +69,10 @@ export default function PopularProducts() {
     <section>
       <div className="section-head">
         <h2>Đang được thuê nhiều</h2>
-        <a className="pill" href="products.html?sort=popular">
+        <Link className="pill" to="/products?sort=popular">
           Xem tất cả
           <Icon name="i-chevron-right" size={13} />
-        </a>
+        </Link>
       </div>
       {content}
     </section>

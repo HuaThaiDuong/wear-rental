@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiGet } from "../api/client.js";
 import Icon from "./Icon.jsx";
 
@@ -44,10 +45,10 @@ export default function CategoryList() {
     <section aria-label="Danh mục trang phục">
       <div className="grid-4 cats">
         {categories.map((cat) => (
-          <a
+          <Link
             className="cat"
             key={cat.slug}
-            href={`category.html?slug=${encodeURIComponent(cat.slug)}`}
+            to={`/products?category=${encodeURIComponent(cat.slug)}`}
           >
             <span className="cat__icon">
               {cat.iconUrl ? (
@@ -60,7 +61,7 @@ export default function CategoryList() {
               <h3>{cat.name}</h3>
               {cat.description && <p>{cat.description}</p>}
             </div>
-          </a>
+          </Link>
         ))}
       </div>
     </section>

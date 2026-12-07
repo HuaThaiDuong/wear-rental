@@ -1,22 +1,19 @@
-export default function Footer({ onNavigate }) {
-  const go = (event, path) => {
-    if (!onNavigate) return;
-    event.preventDefault();
-    onNavigate(path);
-  };
+import { Link } from "react-router-dom";
+
+export default function Footer() {
   return (
     <footer className="footer">
       <div className="container">
         <div className="footer__top">
           <div>
-            <a href="/" onClick={(event) => go(event, "/")} className="logo">rent<b>wear</b></a>
+            <Link to="/" className="logo">rent<b>wear</b></Link>
             <p className="footer__desc">
               Cho thuê trang phục cưới, dạ hội, áo dài và cosplay. Giặt sạch trước mỗi lần thuê.
             </p>
           </div>
           <nav className="footer__links">
-            <a href="/about.html" onClick={(event) => go(event, "/about.html")}>Giới thiệu</a>
-            <a href="/policy.html" onClick={(event) => go(event, "/policy.html")} className="is-solid">Chính sách thuê &amp; cọc</a>
+            <Link to="/about">Giới thiệu</Link>
+            <Link to="/policy" className="is-solid">Chính sách thuê &amp; cọc</Link>
           </nav>
         </div>
         <div className="footer__bottom">
