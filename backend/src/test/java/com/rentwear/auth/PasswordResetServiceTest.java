@@ -1,0 +1,120 @@
+package com.rentwear.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.rentwear.auth.dto.ForgotPasswordRequest;
+import com.rentwear.auth.dto.ResetPasswordRequest;
+import com.rentwear.user.User;
+import com.rentwear.user.UserRepository;
+import com.rentwear.user.UserStatus;
+
+class PasswordResetServiceTest {
+    private static final ResetPasswordRequest RESET = new ResetPasswordRequest("token", "matkhaumoi456");
+
+    private final UserRepository userRepository = mock();
+    private final PasswordResetTokenRepository tokenRepository = mock();
+    private final PasswordEncoder passwordEncoder = mock();
+    private final PasswordResetService service =
+            new PasswordResetService(userRepository, tokenRepository, passwordEncoder, "http://localhost:5173");
+
+    private static User user(UserStatus status) {
+        User user = new User();
+        user.setId(3L);
+        user.setEmail("a@b.vn");
+        user.setPasswordHash("old");
+        user.setStatus(status);
+        return user;
+    }
+
+    private PasswordResetToken storedToken(Instant expiresAt, Instant usedAt) {
+        PasswordResetToken token = new PasswordResetToken();
+        token.setUserId(3L);
+        token.setExpiresAt(expiresAt);
+        token.setUsedAt(usedAt);
+        given(tokenRepository.findByTokenHash(PasswordResetService.sha256Hex("token")))
+                .willReturn(Optional.of(token));
+        return token;
+    }
+
+    private void assertResetRejected() {
+        assertThatThrownBy(() -> service.reset(RESET)).hasFieldOrPropertyWithValue("code", "INVALID_RESET_TOKEN");
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void forgot_unknownEmail_savesNothing() {
+        service.forgot(new ForgotPasswordRequest("khongco@b.vn"));
+
+        verifyNoInteractions(tokenRepository);
+    }
+
+    @Test
+    void forgot_lockedAccount_savesNothing() {
+        given(userRepository.findByEmail("a@b.vn")).willReturn(Optional.of(user(UserStatus.LOCKED)));
+
+        service.forgot(new ForgotPasswordRequest("a@b.vn"));
+
+        verifyNoInteractions(tokenRepository);
+    }
+
+    @Test
+    void forgot_activeAccount_cancelsOldTokensAndSavesHash() {
+        given(userRepository.findByEmail("a@b.vn")).willReturn(Optional.of(user(UserStatus.ACTIVE)));
+
+        service.forgot(new ForgotPasswordRequest("A@B.vn"));
+
+        verify(tokenRepository).markUnusedAsUsed(eq(3L), any());
+        ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.captor();
+        verify(tokenRepository).save(saved.capture());
+        assertThat(saved.getValue().getTokenHash()).matches("[0-9a-f]{64}");
+        assertThat(saved.getValue().getExpiresAt())
+                .isCloseTo(Instant.now().plus(30, ChronoUnit.MINUTES), within(10, ChronoUnit.SECONDS));
+    }
+
+    @Test
+    void reset_validToken_changesPasswordAndMarksUsed() {
+        User user = user(UserStatus.ACTIVE);
+        PasswordResetToken token = storedToken(Instant.now().plusSeconds(60), null);
+        given(userRepository.findById(3L)).willReturn(Optional.of(user));
+        given(passwordEncoder.encode("matkhaumoi456")).willReturn("new");
+
+        service.reset(RESET);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new");
+        assertThat(user.getUpdatedAt()).isNotNull();
+        assertThat(token.getUsedAt()).isNotNull();
+    }
+
+    @Test
+    void reset_unknownToken_isInvalid() {
+        assertResetRejected();
+    }
+
+    @Test
+    void reset_expiredToken_isInvalid() {
+        storedToken(Instant.now().minusSeconds(1), null);
+        assertResetRejected();
+    }
+
+    @Test
+    void reset_usedToken_isInvalid() {
+        storedToken(Instant.now().plusSeconds(60), Instant.now());
+        assertResetRejected();
+    }
+}
