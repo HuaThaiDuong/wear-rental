@@ -280,3 +280,67 @@ img {
 
     .header__partner-logo-button { display: none; }
 }
+
+/* ---------- Menu tài khoản ---------- */
+.user-menu {
+    position: relative;
+}
+
+.user-menu__trigger {
+    gap: 6px;
+    border: 0;
+    cursor: pointer;
+    max-width: 220px;
+}
+
+.user-menu__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-menu__panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 200px;
+    max-width: calc(100vw - 24px);
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 28px rgba(9, 62, 6, 0.12);
+    z-index: 30;
+}
+
+.user-menu__item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--green-900);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.user-menu__item:hover {
+    background: var(--green-50);
+}
+
+.user-menu__item--danger {
+    color: var(--red);
+}
+
+@media (max-width: 640px) {
+    .user-menu__trigger {
+        max-width: 150px;
+    }
+
+    .user-menu__panel {
+        max-width: calc(100vw - 24px);
+    }
+}
