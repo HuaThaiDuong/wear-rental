@@ -17,8 +17,12 @@ public class ProductController {
 
     @GetMapping
     public List<ProductCardDto> getCards(
+            @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "popular") String sort,
             @RequestParam(defaultValue = "12") int limit) {
-        return productService.getCards(sort, limit);
+        if (category == null || category.isBlank()) {
+            return productService.getCards(sort, limit);
+        }
+        return productService.getCards(category, sort, limit);
     }
 }

@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
 
 import lombok.RequiredArgsConstructor;
@@ -21,9 +22,15 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final ProductItemRepository productItemRepository;
     private final ProductMediaRepository productMediaRepository;
+    private final CategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
     public List<ProductCardDto> getCards(String sort, int limit) {
+        return getCards(null, sort, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductCardDto> getCards(String category, String sort, int limit) {
         if (limit < 1 || limit > MAX_LIMIT) {
             throw ApiException.badRequest("limit phải từ 1 đến " + MAX_LIMIT);
         }
@@ -33,7 +40,18 @@ public class ProductService {
             default -> throw ApiException.badRequest("sort chỉ nhận popular hoặc newest");
         };
 
-        List<Product> products = productRepository.findByStatus(ProductStatus.ACTIVE, PageRequest.of(0, limit, order));
+        PageRequest page = PageRequest.of(0, limit, order);
+
+        List<Product> products;
+        if (category == null || category.isBlank()) {
+            products = productRepository.findByStatus(ProductStatus.ACTIVE, page);
+        } else {
+            String slug = category.trim();
+            if (!categoryRepository.existsBySlug(slug)) {
+                throw ApiException.notFound("Không tìm thấy danh mục");
+            }
+            products = productRepository.findByStatusAndCategory_Slug(ProductStatus.ACTIVE, slug, page);
+        }
         if (products.isEmpty()) {
             return List.of();
         }
