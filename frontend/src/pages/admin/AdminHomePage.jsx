@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import { useDemo } from "../../demo/DemoContext.jsx";
 import { formatVND } from "../../utils/format.js";
 
-export default function AdminHomePage({ orders, items }) {
+export default function AdminHomePage() {
+  const { orders, items } = useDemo();
   const revenue = orders.reduce((sum, order) => sum + order.fee, 0);
 
   return (
