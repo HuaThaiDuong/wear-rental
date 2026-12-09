@@ -1,6 +1,8 @@
+import { useDemo } from "../../demo/DemoContext.jsx";
 import { formatVND } from "../../utils/format.js";
 
-export default function StaffHomePage({ orders, items, setOrderStatus, setItems }) {
+export default function StaffHomePage() {
+  const { orders, items, setOrderStatus, setItems } = useDemo();
   const availableCount = items.filter((item) => item.status === "available").length;
   const rentedCount = items.filter((item) => item.status === "rented").length;
 
