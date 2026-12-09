@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import com.rentwear.common.ApiException;
 
 class ProductServiceTest {
-    private final ProductService service = new ProductService(null, null, null);
+    private final ProductService service = new ProductService(null, null, null, null);
 
     @Test
     void limitOutOfRange_isBadRequest() {
