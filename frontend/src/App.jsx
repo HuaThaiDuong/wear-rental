@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Route, Routes, useNavigate, useSearchParams } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import IconSprite from "./components/IconSprite.jsx";
 import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
+import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import HomePage from "./pages/HomePage.jsx";
-import ForbiddenPage from "./pages/ForbiddenPage.jsx";
+import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
+import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import LoginPage from "./pages/auth/LoginPage.jsx";
 import RegisterPage from "./pages/auth/RegisterPage.jsx";
@@ -12,6 +14,7 @@ import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage.jsx";
 import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
+import { useAuth } from "./auth/AuthContext.jsx";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import RequireRole from "./auth/RequireRole.jsx";
 import GuestOnly from "./auth/GuestOnly.jsx";
@@ -25,6 +28,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function App() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [items, setItems] = useState(initialStock);
   const [orders, setOrders] = useState([]);
@@ -35,6 +40,12 @@ export default function App() {
   const [toast, setToast] = useState("");
 
   const productId = Number(searchParams.get("id")) || 1;
+  // Chỉ ẩn Header/Footer site khi user THỰC SỰ được vào khu dashboard đó
+  const inStaff = /^\/staff(\/|$)/.test(pathname);
+  const inAdmin = /^\/admin(\/|$)/.test(pathname);
+  const hideSiteChrome =
+    (inAdmin && user?.role === "ADMIN") ||
+    (inStaff && (user?.role === "STAFF" || user?.role === "ADMIN"));
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(""), 2300); };
   const filtered = items.filter((item) => (category === "Tất cả" || item.category === category) && (!query || item.name.toLowerCase().includes(query.toLowerCase())) && item.status === "available");
   const selectedProduct = items.find((item) => item.id === productId) || items[0];
@@ -147,63 +158,6 @@ export default function App() {
     </main>
   );
 
-  const renderStaff = () => (
-    <main className="container flow-page">
-      <div className="flow-heading">
-        <span className="flow-kicker">KHU VỰC NHÂN VIÊN</span>
-        <h1>Quản lý đơn thuê &amp; kho</h1>
-      </div>
-      <section className="flow-card">
-        <h2>Đơn thuê</h2>
-        {orders.length ? orders.map((order) => (
-          <div className="flow-row" key={order.id}>
-            <div><small>{order.id}</small><h3>{order.name}</h3><p>{order.from} – {order.to}</p></div>
-            <b>{formatVND(order.fee)} · cọc {formatVND(order.deposit)}</b>
-            <select value={order.status} onChange={(event) => setOrderStatus(order.id, event.target.value)}>
-              <option>Chờ thanh toán</option>
-              <option>Đã xác nhận</option>
-              <option>Đã nhận đồ</option>
-              <option>Đã trả đồ</option>
-            </select>
-          </div>
-        )) : <p className="status-text">Đơn thuê mới sẽ hiển thị tại đây.</p>}
-      </section>
-      <section className="flow-card">
-        <h2>Tình trạng kho</h2>
-        {items.map((item) => (
-          <div className="flow-row" key={item.id}>
-            <div><h3>{item.name}</h3><small>{item.size} · {formatVND(item.price)}/ngày</small></div>
-            <select value={item.status} onChange={(event) => setItems((all) => all.map((entry) => entry.id === item.id ? { ...entry, status: event.target.value } : entry))}>
-              <option value="available">Sẵn sàng</option>
-              <option value="rented">Đang thuê</option>
-              <option value="cleaning">Đang giặt</option>
-              <option value="repair">Đang sửa</option>
-            </select>
-          </div>
-        ))}
-      </section>
-    </main>
-  );
-
-  const renderAdmin = () => (
-    <main className="container flow-page">
-      <div className="flow-heading">
-        <span className="flow-kicker">QUẢN TRỊ VIÊN</span>
-        <h1>Tổng quan cửa hàng</h1>
-      </div>
-      <div className="flow-metrics">
-        <article><small>Sản phẩm</small><b>{items.length}</b></article>
-        <article><small>Đơn thuê</small><b>{orders.length}</b></article>
-        <article><small>Doanh thu</small><b>{formatVND(orders.reduce((sum, order) => sum + order.fee, 0))}</b></article>
-      </div>
-      <section className="flow-card">
-        <h2>Danh mục</h2>
-        <p>Danh mục sản phẩm đang hiển thị trên trang chủ và danh sách đồ.</p>
-        <button className="btn-primary" onClick={() => navigate("/products")}>Quản lý sản phẩm</button>
-      </section>
-    </main>
-  );
-
   const renderAbout = () => (
     <main className="container flow-page">
       <div className="flow-heading">
@@ -227,7 +181,7 @@ export default function App() {
   return (
     <>
       <IconSprite />
-      <Header />
+      {!hideSiteChrome && <Header />}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={renderProducts()} />
@@ -251,18 +205,33 @@ export default function App() {
           <Route path="/account/password" element={<ChangePasswordPage />} />
 
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
-            <Route path="/staff/*" element={renderStaff()} />
+            <Route path="/staff" element={<DashboardLayout />}>
+              <Route
+                index
+                element={
+                  <StaffHomePage
+                    orders={orders}
+                    items={items}
+                    setOrderStatus={setOrderStatus}
+                    setItems={setItems}
+                  />
+                }
+              />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Route>
 
           <Route element={<RequireRole roles={["ADMIN"]} />}>
-            <Route path="/admin/*" element={renderAdmin()} />
+            <Route path="/admin" element={<DashboardLayout />}>
+              <Route index element={<AdminHomePage orders={orders} items={items} />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Route>
         </Route>
 
-        <Route path="/403" element={<ForbiddenPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <Footer />
+      {!hideSiteChrome && <Footer />}
       {toast && <div className="flow-toast" role="status">{toast}</div>}
     </>
   );
