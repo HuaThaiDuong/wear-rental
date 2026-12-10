@@ -27,22 +27,31 @@ export default function DashboardLayout() {
   const { pathname } = useLocation();
   const isAdmin = user?.role === "ADMIN";
 
-  // Cấu hình nhóm menu theo vai trò
+  // Cấu hình nhóm menu theo vai trò. end: chỉ sáng khi đúng đường dẫn (không sáng ở trang con)
   const groups = isAdmin
     ? [
         {
           title: "Quản trị",
-          items: [{ to: "/admin", label: "Tổng quan", icon: "chart" }],
+          items: [
+            { to: "/admin", label: "Tổng quan", icon: "chart", end: true },
+            { to: "/admin/catalog", label: "Danh mục & dịp", icon: "list" },
+          ],
         },
         {
           title: "Vận hành",
-          items: [{ to: "/staff", label: "Khu nhân viên", icon: "list" }],
+          items: [
+            { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
+            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
+          ],
         },
       ]
     : [
         {
           title: "Vận hành",
-          items: [{ to: "/staff", label: "Tổng quan", icon: "chart" }],
+          items: [
+            { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
+            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
+          ],
         },
       ];
 
@@ -55,8 +64,14 @@ export default function DashboardLayout() {
   } else if (pathname === "/staff") {
     crumbGroup = "Vận hành";
     crumbTitle = isAdmin ? "Khu nhân viên" : "Tổng quan";
+  } else if (pathname === "/admin/catalog") {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Danh mục & dịp";
   } else if (pathname.startsWith("/staff/")) {
     crumbGroup = "Vận hành";
+    if (pathname === "/staff/products") crumbTitle = "Sản phẩm";
+    else if (pathname === "/staff/products/new") crumbTitle = "Thêm sản phẩm";
+    else if (/^\/staff\/products\/[^/]+\/edit$/.test(pathname)) crumbTitle = "Sửa sản phẩm";
   }
 
   const initial = (user?.fullName?.trim()?.[0] || "U").toUpperCase();
@@ -80,7 +95,7 @@ export default function DashboardLayout() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end
+                  end={item.end}
                   data-tip={item.label}
                   className={({ isActive }) => (isActive ? "nav on" : "nav")}
                 >

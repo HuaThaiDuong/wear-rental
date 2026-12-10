@@ -13,6 +13,7 @@ export default function Footer() {
           </div>
           <nav className="footer__links">
             <Link to="/about">Giới thiệu</Link>
+            <Link to="/faq">Câu hỏi thường gặp</Link>
             <Link to="/policy" className="is-solid">Chính sách thuê &amp; cọc</Link>
           </nav>
         </div>
