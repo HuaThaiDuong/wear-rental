@@ -1,0 +1,201 @@
+package com.rentwear.product.staff;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.data.jpa.domain.Specification;
+
+import com.rentwear.category.Category;
+import com.rentwear.category.CategoryRepository;
+import com.rentwear.common.ApiException;
+import com.rentwear.occasion.Occasion;
+import com.rentwear.occasion.OccasionRepository;
+import com.rentwear.product.Product;
+import com.rentwear.product.ProductItem;
+import com.rentwear.product.ProductItemRepository;
+import com.rentwear.product.ProductItemStatus;
+import com.rentwear.product.ProductMediaRepository;
+import com.rentwear.product.ProductRepository;
+import com.rentwear.product.ProductSize;
+import com.rentwear.product.ProductStatus;
+import com.rentwear.product.staff.dto.CreateItemsRequest;
+import com.rentwear.product.staff.dto.ItemDto;
+import com.rentwear.product.staff.dto.ProductRequest;
+
+@SuppressWarnings("unchecked")
+class StaffProductServiceTest {
+    private final ProductRepository productRepository = mock();
+    private final ProductItemRepository itemRepository = mock();
+    private final ProductMediaRepository mediaRepository = mock();
+    private final CategoryRepository categoryRepository = mock();
+    private final OccasionRepository occasionRepository = mock();
+    private final StaffProductService service = new StaffProductService(
+            productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository);
+
+    private static ProductRequest request(String slug, long price, List<Long> occasionIds) {
+        return new ProductRequest("Áo dài lụa xanh ngọc", slug, null, 3L, price, 600_000L, "HIDDEN",
+                occasionIds, List.of("https://img.test/a.jpg"));
+    }
+
+    private static Category category() {
+        Category c = new Category();
+        c.setId(3L);
+        c.setName("Áo dài");
+        return c;
+    }
+
+    private static Occasion occasion(long id) {
+        Occasion o = new Occasion();
+        o.setId(id);
+        return o;
+    }
+
+    private static Product product(long id, String slug) {
+        Product p = new Product();
+        p.setId(id);
+        p.setSlug(slug);
+        p.setCategory(category());
+        p.setStatus(ProductStatus.ACTIVE);
+        p.setRentCount(5);
+        return p;
+    }
+
+    private static ProductItem item(ProductItemStatus status) {
+        ProductItem i = new ProductItem();
+        i.setId(31L);
+        i.setCode("VS-001-DEN-M-01");
+        i.setSize(ProductSize.M);
+        i.setStatus(status);
+        return i;
+    }
+
+    private void categoryAndOccasionsExist() {
+        given(categoryRepository.findById(3L)).willReturn(Optional.of(category()));
+        given(occasionRepository.findAllById(anyList())).willAnswer(inv ->
+                ((List<Long>) inv.getArgument(0)).stream().map(StaffProductServiceTest::occasion).toList());
+        given(productRepository.save(any(Product.class))).willAnswer(inv -> {
+            Product p = inv.getArgument(0);
+            p.setId(51L);
+            return p;
+        });
+    }
+
+    private static void assertCode(Runnable call, String code) {
+        assertThatThrownBy(call::run).isInstanceOf(ApiException.class)
+                .extracting(e -> ((ApiException) e).getCode()).isEqualTo(code);
+    }
+
+    @Test
+    void create_slugTaken_isSlugExists() {
+        given(productRepository.exists(any(Specification.class))).willReturn(true);
+        assertCode(() -> service.create(request("ao-dai", 180_000, List.of())), "SLUG_EXISTS");
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void create_reservedOrInvalidSlug_isValidationError() {
+        assertCode(() -> service.create(request("search", 180_000, List.of())), "VALIDATION_ERROR");
+        assertCode(() -> service.create(request("Ao-Dai", 180_000, List.of())), "VALIDATION_ERROR");
+    }
+
+    @Test
+    void create_blankSlug_generatedFromName_suffixWhenTaken() {
+        categoryAndOccasionsExist();
+        given(productRepository.exists(any(Specification.class))).willReturn(true, false);
+
+        var detail = service.create(request("  ", 180_000, List.of(2L, 3L, 2L)));
+
+        assertThat(detail.slug()).isEqualTo("ao-dai-lua-xanh-ngoc-2");
+        assertThat(detail.occasionIds()).containsExactly(2L, 3L);
+        assertThat(detail.rentCount()).isZero();
+        assertThat(detail.createdAt()).isNotNull().isEqualTo(detail.updatedAt());
+        assertThat(detail.items()).isEmpty();
+        assertThat(detail.imageUrls()).containsExactly("https://img.test/a.jpg");
+    }
+
+    @Test
+    void update_blankSlug_keepsOld() {
+        categoryAndOccasionsExist();
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "slug-cu")));
+
+        var detail = service.update(51L, request(null, 180_000, List.of()));
+
+        assertThat(detail.slug()).isEqualTo("slug-cu");
+        verify(productRepository, never()).exists(any(Specification.class));
+        verify(mediaRepository).flush();
+    }
+
+    @Test
+    void unknownOccasion_isNotFound() {
+        given(categoryRepository.findById(3L)).willReturn(Optional.of(category()));
+        given(productRepository.exists(any(Specification.class))).willReturn(false);
+        given(occasionRepository.findAllById(anyList())).willReturn(List.of(occasion(2L)));
+
+        assertThatThrownBy(() -> service.create(request(null, 180_000, List.of(2L, 99L))))
+                .isInstanceOf(ApiException.class).hasMessage("Không tìm thấy dịp sử dụng");
+    }
+
+    @Test
+    void priceNotMultipleOf1000_isValidationError() {
+        categoryAndOccasionsExist();
+        given(productRepository.exists(any(Specification.class))).willReturn(false);
+        assertCode(() -> service.create(request(null, 150_500, List.of())), "VALIDATION_ERROR");
+    }
+
+    @Test
+    void addItems_codeIsP051_M_02_andSkipsTakenCodes() {
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "x")));
+        given(itemRepository.countByProductIdAndSize(51L, ProductSize.M)).willReturn(1L);
+        given(itemRepository.existsByCode(anyString())).willAnswer(inv -> inv.getArgument(0).equals("P051-M-03"));
+        given(itemRepository.saveAll(anyList())).willAnswer(inv -> inv.getArgument(0));
+
+        List<ItemDto> items = service.addItems(51L, new CreateItemsRequest("M", " Đen ", 2));
+
+        assertThat(items).extracting(ItemDto::code).containsExactly("P051-M-02", "P051-M-04");
+        assertThat(items).allSatisfy(i -> {
+            assertThat(i.status()).isEqualTo(ProductItemStatus.AVAILABLE);
+            assertThat(i.color()).isEqualTo("Đen");
+        });
+    }
+
+    @Test
+    void setRented_isInvalidItemStatus() {
+        assertCode(() -> service.changeItemStatus(51L, 31L, "RENTED"), "INVALID_ITEM_STATUS");
+    }
+
+    @Test
+    void itemCurrentlyRented_isItemRented() {
+        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.RENTED)));
+        assertCode(() -> service.changeItemStatus(51L, 31L, "CLEANING"), "ITEM_RENTED");
+    }
+
+    @Test
+    void retiredBackToAvailable_isAllowed() {
+        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.RETIRED)));
+        assertThat(service.changeItemStatus(51L, 31L, "AVAILABLE").status()).isEqualTo(ProductItemStatus.AVAILABLE);
+    }
+
+    @Test
+    void itemOfOtherProduct_isNotFound() {
+        given(itemRepository.findByIdAndProductId(31L, 52L)).willReturn(Optional.empty());
+        assertCode(() -> service.changeItemStatus(52L, 31L, "CLEANING"), "NOT_FOUND");
+    }
+
+    @Test
+    void list_badParams_areBadRequest() {
+        assertCode(() -> service.list(null, null, null, 0, 20), "BAD_REQUEST");
+        assertCode(() -> service.list(null, null, null, 1, 101), "BAD_REQUEST");
+        assertCode(() -> service.list(null, null, "DELETED", 1, 20), "BAD_REQUEST");
+    }
+}
