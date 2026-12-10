@@ -1,0 +1,166 @@
+.staff-product-page {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.staff-product-page__heading {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.staff-product-page__heading p {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+
+.staff-product-form {
+  overflow: hidden;
+}
+
+.staff-product-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.staff-product-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.staff-product-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.staff-product-form__field--wide {
+  grid-column: 1 / -1;
+}
+
+.staff-product-form__field > label,
+.staff-product-form__occasions legend {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.staff-product-form__field > label > span[aria-hidden="true"] {
+  color: var(--bad);
+}
+
+.staff-product-form__field .inp {
+  min-width: 0;
+}
+
+.staff-product-form textarea.inp {
+  min-height: 120px;
+  height: auto;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.staff-product-form__optional {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.staff-product-form__money {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.staff-product-form__money .inp {
+  flex: 1;
+}
+
+.staff-product-form__money > span {
+  min-width: 74px;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.staff-product-form__occasions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.staff-product-form__occasions legend {
+  margin-bottom: 8px;
+}
+
+.staff-product-form__occasion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.staff-product-form .staff-product-form__check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.staff-product-form__check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--b500);
+}
+
+.staff-product-form__check:has(input:checked) {
+  border-color: var(--b500);
+  background: var(--b50);
+  color: var(--b700);
+}
+
+.staff-product-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.staff-product-form__actions .btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .staff-product-form__grid,
+  .staff-product-form__occasion-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .staff-product-form__field--wide {
+    grid-column: auto;
+  }
+
+  .staff-product-form__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .staff-product-form__actions .btn {
+    width: 100%;
+  }
+}
