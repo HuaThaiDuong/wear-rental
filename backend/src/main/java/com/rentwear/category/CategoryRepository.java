@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 /**
  * Repository: tầng nói chuyện với database. Chỉ cần khai báo interface,
@@ -19,4 +20,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findBySlug(String slug);
 
     List<Category> findAllByOrderBySortOrderAscIdAsc();
+
+    // [categoryId, số sản phẩm] cho mọi danh mục có sản phẩm (tính cả HIDDEN), một truy vấn cho cả danh sách admin
+    @Query("select p.category.id, count(p) from Product p group by p.category.id")
+    List<Object[]> countProductsByCategory();
 }
