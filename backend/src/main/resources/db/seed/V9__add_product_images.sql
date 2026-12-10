@@ -1,4 +1,4 @@
--- V7 (seed, chỉ chạy ở profile dev): bổ sung ảnh chính cho 24 sản phẩm chưa có ảnh trong V4.
+-- V9 (seed, chỉ chạy ở profile dev): bổ sung ảnh chính cho 24 sản phẩm chưa có ảnh trong V4.
 -- Ảnh: backend/src/main/resources/static/images/products/ (sinh bằng skills/process_images.py)
 INSERT INTO product_media (product_id, type, url, is_primary, sort_order)
 SELECT p.id, 'IMAGE', v.url, v.is_primary, v.sort_order
