@@ -14,10 +14,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "product_items")
 @Getter
+@Setter
 public class ProductItem {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -42,6 +44,7 @@ public class ProductItem {
     @Column(nullable = false, length = 20)
     private ProductItemStatus status;
 
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    // Service gán Instant.now() trước khi lưu
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 }

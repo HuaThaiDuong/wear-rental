@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import lombok.Setter;
 
 /**
  * Entity: 1 object = 1 dòng trong bảng categories (tạo ở V1__init.sql).
@@ -19,6 +20,7 @@ import lombok.Getter;
 @Entity
 @Table(name = "categories")
 @Getter
+@Setter
 public class Category {
 
     @Id
@@ -40,7 +42,7 @@ public class Category {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
-    // Database tự điền now() nên không cho Hibernate ghi cột này
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    // Service gán Instant.now() trước khi lưu (Hibernate ghi cả cột nên DB DEFAULT không chạy)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 }

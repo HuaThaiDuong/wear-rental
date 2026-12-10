@@ -75,7 +75,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                 "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**",
-                                "/api/stores/**", "/api/health", "/images/**").permitAll()
+                                "/api/stores/**", "/api/health", "/images/**",
+                                "/api/occasions/**", "/api/policies/**").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")

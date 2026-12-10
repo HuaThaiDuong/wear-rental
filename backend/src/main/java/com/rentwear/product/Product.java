@@ -1,8 +1,11 @@
 package com.rentwear.product;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 import com.rentwear.category.Category;
+import com.rentwear.occasion.Occasion;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,13 +16,17 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "products")
 @Getter
+@Setter
 public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,9 +58,17 @@ public class Product {
     @Column(nullable = false, length = 20)
     private ProductStatus status;
 
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    // Service gán Instant.now() khi thêm (createdAt, updatedAt) và khi sửa (updatedAt)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    // LAZY (mặc định của ManyToMany)
+    @ManyToMany
+    @JoinTable(name = "product_occasions",
+            joinColumns = @JoinColumn(name = "product_id"),
+            inverseJoinColumns = @JoinColumn(name = "occasion_id"))
+    private Set<Occasion> occasions = new HashSet<>();
 }
