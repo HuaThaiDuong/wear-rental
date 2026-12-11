@@ -1,0 +1,63 @@
+/* /staff/products: danh sách sản phẩm cho nhân viên (nằm trong khung .dash) */
+
+.staff-products .form-alert {
+  margin-bottom: 14px;
+}
+
+.staff-products__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.staff-products__search {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.dash .staff-products__toolbar select.inp {
+  width: auto;
+}
+
+.staff-products__add {
+  margin-left: auto;
+}
+
+/* Màn hẹp: bảng cuộn ngang trong thẻ */
+.staff-products__scroll {
+  overflow-x: auto;
+}
+
+.staff-products__scroll table {
+  min-width: 900px;
+}
+
+.staff-products__scroll td.num {
+  white-space: nowrap;
+}
+
+.staff-products__thumb {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--soft);
+  color: var(--muted);
+}
+
+.staff-products__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.dash .staff-products .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
