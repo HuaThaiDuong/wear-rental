@@ -18,7 +18,7 @@ Cần có: Docker Desktop, Node.js, JDK 21. Lần đầu cài thư viện fronte
 npm run dev:full
 ```
 
-Lệnh này chạy `docker compose up -d` (PostgreSQL), rồi bật backend (`mvnw spring-boot:run`) và frontend (`npm run dev`). `Ctrl+C` để tắt cả hai. Chi tiết xem `RUNNING.md`.
+Lệnh này chạy `docker compose up -d` (PostgreSQL), rồi bật backend (`mvnw spring-boot:run`) và frontend (`npm run dev`). `Ctrl+C` để tắt cả hai.
 
 - Frontend: http://localhost:5173
 - Backend: http://localhost:8080 (kiểm tra: http://localhost:8080/api/health)
