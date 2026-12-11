@@ -41,7 +41,7 @@ function stopAll(code = 0) {
 }
 
 const frontendCommand = isWindows ? "npm.cmd" : "npm";
-const backendCommand = isWindows ? "mvnw.cmd" : "./mvnw";
+const backendCommand = isWindows ? ".\\mvnw.cmd" : "./mvnw";
 const frontend = spawn(frontendCommand, ["run", "dev"], {
   cwd: resolve(root, "frontend"), stdio: "inherit", shell: isWindows, windowsHide: true,
 });
