@@ -1,22 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
+import ImageUrlsField from "../../components/staff/ImageUrlsField.jsx";
+import ProductItemsTable from "../../components/staff/ProductItemsTable.jsx";
 import { PRODUCT_STATUS, slugify } from "../../utils/catalog.js";
 import { formatVND } from "../../utils/format.js";
 import "../../styles/forms.css";
 import "../../styles/staff-product-form.css";
-
-// Tạm thời theo contract mục 8.2. Bỏ khi API GET /occasions của Hiếu có trên main.
-const TEMPORARY_OCCASIONS = [
-  { id: 1, name: "Đám cưới" },
-  { id: 2, name: "Ăn hỏi & dạm ngõ" },
-  { id: 3, name: "Chụp ảnh & kỷ yếu" },
-  { id: 4, name: "Tiệc & dạ hội" },
-  { id: 5, name: "Lễ, Tết & truyền thống" },
-  { id: 6, name: "Lễ hội & hóa trang" },
-  { id: 7, name: "Biểu diễn & sân khấu" },
-  { id: 8, name: "Công sở & sự kiện" },
-];
 
 const EMPTY_FORM = {
   name: "",
@@ -27,7 +17,6 @@ const EMPTY_FORM = {
   depositAmount: "",
   status: "HIDDEN",
   occasionIds: [],
-  // Giữ nguyên ảnh hiện có khi PUT cho tới khi gắn ImageUrlsField ở chặng sau.
   imageUrls: [],
 };
 
@@ -53,6 +42,22 @@ function validateMoney(value, minimum, maximum, message) {
     return message;
   }
   return "";
+}
+
+// Bỏ dòng trống; trả { urls, error }. Số thứ tự trong lỗi theo dòng đang hiện trong ô ảnh.
+function cleanImageUrls(rawUrls) {
+  const urls = [];
+  for (const [index, raw] of rawUrls.entries()) {
+    const url = raw.trim();
+    if (!url) continue;
+    if (!/^https?:\/\/.+/.test(url)) {
+      return { urls, error: `Link ảnh ${index + 1} phải bắt đầu bằng http:// hoặc https://` };
+    }
+    if (url.length > 500) return { urls, error: `Link ảnh ${index + 1} tối đa 500 ký tự` };
+    urls.push(url);
+  }
+  if (urls.length > 8) return { urls, error: "Tối đa 8 link ảnh" };
+  return { urls, error: "" };
 }
 
 function validateForm(form) {
@@ -85,6 +90,8 @@ function validateForm(form) {
   if (form.description.length > 2000) errors.description = "Mô tả tối đa 2000 ký tự";
   if (!["ACTIVE", "HIDDEN"].includes(form.status)) errors.status = "Trạng thái không hợp lệ";
   if (form.occasionIds.length > 10) errors.occasionIds = "Tối đa 10 dịp sử dụng";
+  const { error: imageError } = cleanImageUrls(form.imageUrls);
+  if (imageError) errors.imageUrls = imageError;
   return errors;
 }
 
@@ -103,9 +110,10 @@ export default function StaffProductFormPage() {
   const navigate = useNavigate();
   const isEditing = Boolean(id);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [detail, setDetail] = useState(null);
   const [categories, setCategories] = useState([]);
   const [occasions, setOccasions] = useState([]);
-  const [occasionNotice, setOccasionNotice] = useState("");
+  const [occasionLoadError, setOccasionLoadError] = useState("");
   const [errors, setErrors] = useState({});
   const [alert, setAlert] = useState("");
   const [info, setInfo] = useState("");
@@ -118,6 +126,7 @@ export default function StaffProductFormPage() {
     let active = true;
 
     setForm(EMPTY_FORM);
+    setDetail(null);
     setErrors({});
     setAlert("");
     setInfo(location.state?.created
@@ -126,7 +135,7 @@ export default function StaffProductFormPage() {
     setIsLoading(Boolean(id));
     setIsNotFound(false);
     setCategoryLoadError("");
-    setOccasionNotice("");
+    setOccasionLoadError("");
 
     const requests = [
       api.get("/categories"),
@@ -143,15 +152,17 @@ export default function StaffProductFormPage() {
         setCategoryLoadError(displayError(categoryResult.reason, "Không tải được danh mục"));
       }
 
+      // Lỗi tải dịp: ẩn nhóm dịp; trang sửa vẫn gửi lại occasionIds đang có nên không mất dịp cũ.
       if (occasionResult.status === "fulfilled" && Array.isArray(occasionResult.value)) {
         setOccasions(occasionResult.value);
       } else {
-        setOccasions(TEMPORARY_OCCASIONS);
-        setOccasionNotice("API dịp sử dụng chưa sẵn sàng; đang dùng danh sách tạm theo contract.");
+        setOccasions([]);
+        setOccasionLoadError(displayError(occasionResult.reason, "Dữ liệu không hợp lệ"));
       }
 
       if (id) {
         if (detailResult.status === "fulfilled") {
+          setDetail(detailResult.value);
           setForm(formFromDetail(detailResult.value));
         } else if (detailResult.reason?.status === 404 || detailResult.reason?.code === "NOT_FOUND") {
           setIsNotFound(true);
@@ -206,18 +217,19 @@ export default function StaffProductFormPage() {
       depositAmount: Number(form.depositAmount),
       status: form.status,
       occasionIds: [...new Set(form.occasionIds.map(Number))],
-      imageUrls: form.imageUrls,
+      imageUrls: cleanImageUrls(form.imageUrls).urls,
     };
 
     setIsSaving(true);
     try {
       if (isEditing) {
-        const detail = await api.put(`/staff/products/${id}`, payload);
-        setForm(formFromDetail(detail));
+        const saved = await api.put(`/staff/products/${id}`, payload);
+        setDetail(saved);
+        setForm(formFromDetail(saved));
         setInfo("Đã lưu");
       } else {
-        const detail = await api.post("/staff/products", payload);
-        navigate(`/staff/products/${detail.id}/edit`, {
+        const created = await api.post("/staff/products", payload);
+        navigate(`/staff/products/${created.id}/edit`, {
           replace: true,
           state: { created: true },
         });
@@ -238,6 +250,8 @@ export default function StaffProductFormPage() {
     if (Number.isInteger(historyIndex) && historyIndex > 0) navigate(-1);
     else navigate("/staff/products");
   };
+
+  const slugChanged = Boolean(detail) && form.slug.trim() !== "" && form.slug.trim() !== detail.slug;
 
   if (isLoading) {
     return <div className="state"><b>Đang tải...</b></div>;
@@ -273,7 +287,11 @@ export default function StaffProductFormPage() {
               Không tải được danh mục: {categoryLoadError}
             </div>
           )}
-          {occasionNotice && <div className="form-info" role="status">{occasionNotice}</div>}
+          {occasionLoadError && (
+            <div className="form-alert" role="alert">
+              Không tải được dịp sử dụng: {occasionLoadError}
+            </div>
+          )}
 
           <div className="staff-product-form__grid">
             <div className="staff-product-form__field staff-product-form__field--wide">
@@ -302,7 +320,10 @@ export default function StaffProductFormPage() {
                 value={form.slug}
                 onChange={(event) => updateField("slug", event.target.value)}
                 aria-invalid={Boolean(errors.slug)}
-                aria-describedby={errors.slug ? "product-slug-error" : "product-slug-hint"}
+                aria-describedby={[
+                  errors.slug ? "product-slug-error" : "product-slug-hint",
+                  slugChanged && "product-slug-warning",
+                ].filter(Boolean).join(" ")}
               />
               {errors.slug
                 ? <span id="product-slug-error" className="field-error" role="alert">{errors.slug}</span>
@@ -311,6 +332,11 @@ export default function StaffProductFormPage() {
                       ? "Để trống sẽ giữ slug hiện tại."
                       : <>Để trống sẽ tự tạo: <strong>{slugify(form.name) || "slug-san-pham"}</strong></>}
                   </span>}
+              {slugChanged && (
+                <span id="product-slug-warning" className="staff-product-form__warning" role="status">
+                  Đổi slug sẽ làm hỏng link cũ tới sản phẩm này
+                </span>
+              )}
             </div>
 
             <div className="staff-product-form__field staff-product-form__field--wide">
@@ -393,21 +419,33 @@ export default function StaffProductFormPage() {
               </span>
             </div>
 
-            <fieldset className="staff-product-form__field staff-product-form__field--wide staff-product-form__occasions">
-              <legend>Dịp sử dụng <span className="staff-product-form__optional">(không bắt buộc, tối đa 10)</span></legend>
-              <div className="staff-product-form__occasion-grid">
-                {occasions.map((occasion) => (
-                  <label className="staff-product-form__check" key={occasion.id}>
-                    <input
-                      type="checkbox"
-                      checked={form.occasionIds.includes(Number(occasion.id))}
-                      onChange={() => toggleOccasion(Number(occasion.id))}
-                    />
-                    <span>{occasion.name}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.occasionIds && <span className="field-error" role="alert">{errors.occasionIds}</span>}
+            {!occasionLoadError && (
+              <fieldset className="staff-product-form__field staff-product-form__field--wide staff-product-form__occasions">
+                <legend>Dịp sử dụng <span className="staff-product-form__optional">(không bắt buộc, tối đa 10)</span></legend>
+                <div className="staff-product-form__occasion-grid">
+                  {occasions.map((occasion) => (
+                    <label className="staff-product-form__check" key={occasion.id}>
+                      <input
+                        type="checkbox"
+                        checked={form.occasionIds.includes(Number(occasion.id))}
+                        onChange={() => toggleOccasion(Number(occasion.id))}
+                      />
+                      <span>{occasion.name}</span>
+                    </label>
+                  ))}
+                </div>
+                {errors.occasionIds && <span className="field-error" role="alert">{errors.occasionIds}</span>}
+              </fieldset>
+            )}
+
+            <fieldset className="staff-product-form__field staff-product-form__field--wide staff-product-form__images">
+              <legend>Ảnh <span className="staff-product-form__optional">(không bắt buộc, tối đa 8, ảnh đầu là ảnh chính)</span></legend>
+              <ImageUrlsField
+                value={form.imageUrls}
+                onChange={(urls) => updateField("imageUrls", urls)}
+                max={8}
+                error={errors.imageUrls}
+              />
             </fieldset>
 
             <div className="staff-product-form__field staff-product-form__field--wide">
@@ -439,6 +477,14 @@ export default function StaffProductFormPage() {
           </div>
         </div>
       </form>
+
+      {detail && (
+        <ProductItemsTable
+          productId={detail.id}
+          items={detail.items ?? []}
+          onItemsChange={(items) => setDetail((current) => ({ ...current, items }))}
+        />
+      )}
     </div>
   );
 }
