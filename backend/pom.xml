@@ -56,6 +56,13 @@
 			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
 		</dependency>
 
+		<!-- Swagger: /swagger-ui.html (3.x cho Spring Boot 4) -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
+
 		<!-- Bớt code getter/setter -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
