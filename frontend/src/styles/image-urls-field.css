@@ -1,0 +1,149 @@
+/* Ô nhập link ảnh sản phẩm (ImageUrlsField). Tiền tố .iuf- để không đụng class khác. */
+
+.iuf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iuf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iuf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+
+/* Ảnh xem trước 64×64 */
+.iuf-thumb {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #e5e7eb;
+}
+
+.iuf-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #6b7280;
+}
+
+.iuf-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.iuf-badge {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.iuf-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 6px;
+}
+
+.iuf-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.iuf-btn,
+.iuf-add {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.iuf-btn {
+  min-width: 36px;
+  padding: 6px 10px;
+}
+
+.iuf-btn--danger {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.5);
+}
+
+.iuf-add {
+  padding: 8px 14px;
+}
+
+.iuf-btn:disabled,
+.iuf-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.iuf-btn:focus-visible,
+.iuf-add:focus-visible,
+.iuf-input:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.iuf-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.iuf-limit {
+  font-size: 13px;
+  color: #b45309;
+}
+
+.iuf-empty,
+.iuf-note {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* Màn hẹp: nút xuống dòng dưới ô nhập */
+@media (max-width: 520px) {
+  .iuf-row {
+    flex-wrap: wrap;
+  }
+  .iuf-main {
+    flex: 1 1 calc(100% - 76px);
+  }
+  .iuf-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}
