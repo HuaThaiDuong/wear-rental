@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rentwear.common.PageResponse;
+
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -24,5 +26,20 @@ public class ProductController {
             return productService.getCards(sort, limit);
         }
         return productService.getCards(category, sort, limit);
+    }
+
+    @GetMapping("/search")
+    public PageResponse<ProductCardDto> search(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String occasion,
+            @RequestParam(required = false) List<String> sizes,
+            @RequestParam(defaultValue = "false") boolean available,
+            @RequestParam(required = false) Long minPrice,
+            @RequestParam(required = false) Long maxPrice,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "popular") String sort,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "24") int limit) {
+        return productService.search(category, occasion, sizes, available, minPrice, maxPrice, q, sort, page, limit);
     }
 }
