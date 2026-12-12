@@ -52,10 +52,15 @@ export function AuthProvider({ children }) {
     setUser(authResponse.user);
   };
 
-  const logout = () => {
+  // onClick={logout} truyền vào click event, nên chỉ nhận chuỗi
+  const logout = (redirectTo) => {
     clearToken();
     setUser(null);
-    navigate("/");
+    if (typeof redirectTo === "string") {
+      navigate(redirectTo, { replace: true });
+    } else {
+      navigate("/");
+    }
   };
 
   // Chờ kiểm tra /me xong mới render trang để tránh API khác bị 401 do token cũ
