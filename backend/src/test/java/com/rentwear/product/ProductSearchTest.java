@@ -29,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.category.CategoryRepository;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.security.SecurityConfig;
@@ -45,7 +46,8 @@ class ProductSearchTest {
     private final ProductRepository productRepository = mock();
     private final CategoryRepository categoryRepository = mock();
     private final OccasionRepository occasionRepository = mock();
-    private final ProductService service = new ProductService(productRepository, null, null, categoryRepository);
+    private final ProductService service = new ProductService(productRepository, null, null, categoryRepository,
+            new MediaUrls("http://localhost:8080"));
 
     @BeforeEach
     void setUp() {
