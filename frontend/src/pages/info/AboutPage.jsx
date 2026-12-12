@@ -76,7 +76,7 @@ export default function AboutPage() {
         <h1>Thuê đồ đẹp cho mọi dịp quan trọng</h1>
         <p>
           RentWear cho thuê trang phục cưới, dạ hội, áo dài và cosplay với nhiều mẫu, nhiều size, đặt online và
-          nhận tại cửa hàng gần bạn.
+          nhận tại cửa hàng.
         </p>
         <p>Mọi bộ đồ đều được giặt sạch, kiểm tra kỹ trước mỗi lần thuê.</p>
       </div>
