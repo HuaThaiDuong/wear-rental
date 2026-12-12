@@ -99,6 +99,11 @@ export default function LoginPage() {
             Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại
           </div>
         )}
+        {reason === "password-changed" && (
+          <div className="form-info" role="status">
+            Đã đổi mật khẩu, vui lòng đăng nhập lại bằng mật khẩu mới
+          </div>
+        )}
         {resetSucceeded && (
           <div className="form-info" role="status">
             Đặt lại mật khẩu thành công, vui lòng đăng nhập
