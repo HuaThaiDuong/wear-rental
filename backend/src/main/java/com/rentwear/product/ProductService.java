@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.occasion.OccasionRepository;
 
@@ -31,8 +32,9 @@ public class ProductService {
     private final ProductItemRepository productItemRepository;
     private final ProductMediaRepository productMediaRepository;
     private final CategoryRepository categoryRepository;
+    private final MediaUrls mediaUrls;
 
-    // Không để trong constructor: test cũ đang gọi new ProductService(4 tham số)
+    // Không để trong constructor: test cũ tạo ProductService không có OccasionRepository
     @Autowired
     OccasionRepository occasionRepository;
 
@@ -145,7 +147,7 @@ public class ProductService {
         return products.stream()
                 .map(p -> ProductCardDto.from(p,
                         itemsByProduct.getOrDefault(p.getId(), List.of()),
-                        imageByProduct.get(p.getId())))
+                        mediaUrls.toPublic(imageByProduct.get(p.getId()))))
                 .toList();
     }
 }

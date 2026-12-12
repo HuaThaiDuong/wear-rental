@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}   # Render cấp cổng qua biến PORT
 
 spring:
   application:
@@ -23,14 +23,23 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    # Mọi môi trường chỉ chạy cấu trúc bảng. Dữ liệu mẫu (db/seed) được thêm ở application-dev.yml.
-    locations: classpath:db/migration
+    # Mọi môi trường: cấu trúc bảng (db/migration) + dữ liệu demo (db/demo: danh mục, sản phẩm, ảnh, dịp).
+    # Tài khoản mẫu và dữ liệu test (db/seed) chỉ chạy ở dev, thêm trong application-dev.yml.
+    locations: classpath:db/migration,classpath:db/demo
 
 app:
   cors:
     # 5173: Vite/React · 5500: Live Server · 3000: npx serve
-    allowed-origins: http://localhost:5173,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000
+    # Deploy: đặt CORS_ALLOWED_ORIGINS (vd https://rentwear.vercel.app, nhiều địa chỉ cách nhau dấu phẩy, không có "/" cuối)
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000}
   jwt:
     secret: ${JWT_SECRET}                 # prod bắt buộc đặt, không có mặc định (≥ 32 ký tự)
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}   # dùng để in link đặt lại mật khẩu
+  # Địa chỉ public của backend. DB lưu ảnh dạng /images/...; API ghép thành link đầy đủ (MediaUrls)
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  # Tạo tài khoản ADMIN lúc khởi động nếu email chưa có (AdminBootstrap). Để trống thì bỏ qua.
+  bootstrap-admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    full-name: ${ADMIN_FULL_NAME:Quản trị RentWear}

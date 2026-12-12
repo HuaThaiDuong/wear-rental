@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.common.Slugs;
 import com.rentwear.occasion.Occasion;
@@ -56,6 +57,7 @@ public class StaffProductService {
     private final ProductMediaRepository productMediaRepository;
     private final CategoryRepository categoryRepository;
     private final OccasionRepository occasionRepository;
+    private final MediaUrls mediaUrls;
 
     // 4.1
     @Transactional(readOnly = true)
@@ -110,7 +112,7 @@ public class StaffProductService {
             Long categoryId = p.getCategory().getId();
             return new StaffProductRow(p.getId(), p.getSlug(), p.getName(), categoryId,
                     categoryNames.get(categoryId), p.getPricePerDay(), p.getDepositAmount(), p.getStatus(),
-                    thumbnails.get(p.getId()), own.size(), available, p.getRentCount(), p.getUpdatedAt());
+                    mediaUrls.toPublic(thumbnails.get(p.getId())), own.size(), available, p.getRentCount(), p.getUpdatedAt());
         }));
     }
 
@@ -140,8 +142,8 @@ public class StaffProductService {
         p.setCreatedAt(now);
         p.setUpdatedAt(now);
         p = productRepository.save(p);
-        saveImages(p, req.imageUrls());
-        return StaffProductDetail.of(p, req.imageUrls(), List.of());
+        List<String> stored = saveImages(p, req.imageUrls());
+        return StaffProductDetail.of(p, stored.stream().map(mediaUrls::toPublic).toList(), List.of());
     }
 
     // 4.4
@@ -223,7 +225,7 @@ public class StaffProductService {
     private StaffProductDetail detail(Product p) {
         List<String> images = productMediaRepository
                 .findByProductIdAndTypeOrderBySortOrderAscIdAsc(p.getId(), ProductMediaType.IMAGE).stream()
-                .map(ProductMedia::getUrl).toList();
+                .map(m -> mediaUrls.toPublic(m.getUrl())).toList();
         List<ItemDto> items = productItemRepository.findByProductId(p.getId()).stream()
                 .sorted(Comparator.comparing(ProductItem::getSize).thenComparing(ProductItem::getCode))
                 .map(ItemDto::from).toList();
@@ -254,7 +256,9 @@ public class StaffProductService {
         p.setOccasions(new HashSet<>(occasions));
     }
 
-    private void saveImages(Product p, List<String> urls) {
+    /** Lưu link ảnh của chính server dạng "/images/..."; trả lại các link đã lưu. */
+    private List<String> saveImages(Product p, List<String> imageUrls) {
+        List<String> urls = imageUrls.stream().map(mediaUrls::toStored).toList();
         List<ProductMedia> media = new ArrayList<>();
         for (int i = 0; i < urls.size(); i++) {
             ProductMedia m = new ProductMedia();
@@ -266,6 +270,7 @@ public class StaffProductService {
             media.add(m);
         }
         productMediaRepository.saveAll(media);
+        return urls;
     }
 
     private static String checkSlug(String slug) {

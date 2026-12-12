@@ -14,17 +14,20 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
 import com.rentwear.product.ProductItem;
 import com.rentwear.product.ProductItemRepository;
 import com.rentwear.product.ProductItemStatus;
+import com.rentwear.product.ProductMedia;
 import com.rentwear.product.ProductMediaRepository;
 import com.rentwear.product.ProductRepository;
 import com.rentwear.product.ProductSize;
@@ -41,7 +44,8 @@ class StaffProductServiceTest {
     private final CategoryRepository categoryRepository = mock();
     private final OccasionRepository occasionRepository = mock();
     private final StaffProductService service = new StaffProductService(
-            productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository);
+            productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository,
+            new MediaUrls("http://localhost:8080"));
 
     private static ProductRequest request(String slug, long price, List<Long> occasionIds) {
         return new ProductRequest("Áo dài lụa xanh ngọc", slug, null, 3L, price, 600_000L, "HIDDEN",
@@ -122,6 +126,22 @@ class StaffProductServiceTest {
         assertThat(detail.createdAt()).isNotNull().isEqualTo(detail.updatedAt());
         assertThat(detail.items()).isEmpty();
         assertThat(detail.imageUrls()).containsExactly("https://img.test/a.jpg");
+    }
+
+    @Test
+    void create_ownImageUrl_storedRelative_returnedFull() {
+        categoryAndOccasionsExist();
+        var req = new ProductRequest("Áo dài lụa xanh ngọc", "ao-dai-moi", null, 3L, 180_000L, 600_000L, "HIDDEN",
+                List.of(), List.of("http://localhost:8080/images/products/a.webp", "https://img.test/b.jpg"));
+
+        var detail = service.create(req);
+
+        ArgumentCaptor<List<ProductMedia>> saved = ArgumentCaptor.forClass(List.class);
+        verify(mediaRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(ProductMedia::getUrl)
+                .containsExactly("/images/products/a.webp", "https://img.test/b.jpg");
+        assertThat(detail.imageUrls())
+                .containsExactly("http://localhost:8080/images/products/a.webp", "https://img.test/b.jpg");
     }
 
     @Test

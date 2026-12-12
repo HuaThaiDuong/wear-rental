@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.security.SecurityConfig;
 
 @WebMvcTest(value = ProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
@@ -37,7 +38,8 @@ class ProductCategoryFilterTest {
 
     private final ProductRepository productRepository = mock();
     private final CategoryRepository categoryRepository = mock();
-    private final ProductService service = new ProductService(productRepository, null, null, categoryRepository);
+    private final ProductService service = new ProductService(productRepository, null, null, categoryRepository,
+            new MediaUrls("http://localhost:8080"));
 
     @Test
     void controller_categoryWithoutToken_returns200() throws Exception {

@@ -18,13 +18,15 @@ import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.category.admin.dto.CategoryRequest;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.product.ProductRepository;
 
 @SuppressWarnings("unchecked")
 class AdminCategoryServiceTest {
     private final CategoryRepository categoryRepository = mock();
     private final ProductRepository productRepository = mock();
-    private final AdminCategoryService service = new AdminCategoryService(categoryRepository, productRepository);
+    private final AdminCategoryService service = new AdminCategoryService(categoryRepository, productRepository,
+            new MediaUrls("http://localhost:8080"));
 
     private static CategoryRequest request(String name, String slug) {
         return new CategoryRequest(name, slug, "Couple · Gia đình", null, null);
