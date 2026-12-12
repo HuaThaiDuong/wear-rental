@@ -59,8 +59,8 @@ export const FAQ_ITEMS = [
   {
     question: "Tôi nhận và trả đồ ở đâu?",
     answer: () =>
-      `Bạn nhận và trả đồ tại cửa hàng đã chọn khi đặt. ` +
-      `Danh sách cửa hàng và địa chỉ có ở trang Giới thiệu.`,
+      `Bạn nhận và trả đồ tại cửa hàng RentWear. ` +
+      `Địa chỉ, giờ mở cửa và số điện thoại có ở nút cửa hàng đầu trang và trang Giới thiệu.`,
   },
   {
     question: "Tôi có cần tài khoản để thuê đồ không?",
@@ -71,7 +71,7 @@ export const FAQ_ITEMS = [
   {
     question: "RentWear cho thuê những loại trang phục nào?",
     answer: () =>
-      `Chúng tôi cho thuê trang phục cưới, dạ hội, áo dài và cosplay. ` +
+      `Chúng tôi cho thuê váy cưới, vest, áo dài, dạ hội, cosplay, đồ trẻ em, phụ kiện và combo. ` +
       `Bạn có thể lọc theo danh mục để xem nhanh từng loại.`,
   },
   {
@@ -83,14 +83,13 @@ export const FAQ_ITEMS = [
   {
     question: "Tiền thuê được tính như thế nào?",
     answer: () =>
-      `Mỗi trang phục có giá thuê theo ngày. Tiền thuê bằng giá một ngày nhân với số ngày thuê, ` +
-      `tính từ ngày nhận đến ngày trả. Tiền cọc được tính riêng và hoàn lại sau khi trả đồ.`,
+      `Tiền thuê tính theo giá thuê mỗi ngày của trang phục và số ngày bạn thuê. ` +
+      `Tiền cọc được tính riêng và hoàn lại sau khi trả đồ.`,
   },
   {
     question: "Tôi có thể thuê nhiều bộ trong một đơn không?",
     answer: () =>
-      `Có. Bạn thêm các trang phục muốn thuê vào giỏ hàng rồi đặt cùng lúc. ` +
-      `Các bộ trong cùng một đơn được nhận và trả tại cùng một cửa hàng.`,
+      `Có. Bạn thêm các trang phục muốn thuê vào giỏ hàng rồi đặt cùng lúc.`,
   },
   {
     question: "Khi nào tôi phải thanh toán?",
@@ -108,18 +107,12 @@ export const FAQ_ITEMS = [
     question: "Vì sao tôi không chọn được size hoặc ngày mình muốn?",
     answer: () =>
       `Có thể size đó đã được đặt hết trong khoảng ngày bạn chọn. ` +
-      `Bạn thử đổi ngày thuê, chọn size khác hoặc chọn cửa hàng khác.`,
-  },
-  {
-    question: "Vì sao phải chọn cửa hàng?",
-    answer: () =>
-      `Cửa hàng bạn chọn là nơi bạn sẽ nhận và trả đồ. ` +
-      `Bạn có thể đổi cửa hàng bằng nút "Chọn cửa hàng" ở đầu trang.`,
+      `Bạn thử đổi ngày thuê hoặc chọn size khác.`,
   },
   {
     question: "Tôi cần hỏi thêm thì liên hệ ở đâu?",
     answer: () =>
       `Bạn có thể đến trực tiếp cửa hàng để được tư vấn. ` +
-      `Địa chỉ các cửa hàng có ở trang Giới thiệu, chi tiết điều khoản thuê có ở trang Chính sách thuê.`,
+      `Địa chỉ cửa hàng có ở trang Giới thiệu, chi tiết điều khoản thuê có ở trang Chính sách thuê.`,
   },
 ];
