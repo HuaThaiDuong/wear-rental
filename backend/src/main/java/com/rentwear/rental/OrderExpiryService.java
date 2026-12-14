@@ -1,0 +1,50 @@
+package com.rentwear.rental;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.rentwear.payment.PaymentRepository;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Chuyển đơn PENDING_PAYMENT quá holdExpiresAt sang EXPIRED, nhả lịch các bộ đồ, payment PENDING → EXPIRED
+ * (contract 3.3). Gọi ở đầu mọi API đọc/ghi lịch hoặc đơn (Render Free ngủ thì job định kỳ không chạy),
+ * và chạy thêm mỗi 60 giây.
+ * Bean riêng + REQUIRES_NEW: gọi được từ service readOnly, và commit ngay trước khi service gọi đọc lịch.
+ * Gọi trước khi khóa đơn: đơn đang bị khóa sẽ bị bỏ qua (xem findIdsByStatusAndHoldExpiresAtBefore).
+ */
+@Service
+@RequiredArgsConstructor
+public class OrderExpiryService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderExpiryService.class);
+
+    private final RentalOrderRepository rentalOrderRepository;
+    private final RentalOrderItemRepository rentalOrderItemRepository;
+    private final PaymentRepository paymentRepository;
+    private final Clock clock;
+
+    @Scheduled(fixedDelay = 60_000)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void expireOverdue() {
+        Instant now = Instant.now(clock);
+        List<Long> ids = rentalOrderRepository.findIdsByStatusAndHoldExpiresAtBefore(
+                RentalOrderStatus.PENDING_PAYMENT, now);
+        if (ids.isEmpty()) {
+            return;
+        }
+        rentalOrderRepository.expireByIds(ids, now);
+        rentalOrderItemRepository.deactivateByOrderIds(ids);
+        paymentRepository.expirePendingByOrderIds(ids);
+        log.info("Expired {} unpaid order(s): {}", ids.size(), ids);
+    }
+}

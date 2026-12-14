@@ -79,6 +79,11 @@ public class SecurityConfig {
                                 "/api/occasions/**", "/api/policies/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // PayOS gọi, không có token; controller tự kiểm chữ ký
+                        .requestMatchers(HttpMethod.POST, "/api/payments/payos/webhook").permitAll()
+                        // Giỏ, đặt thuê, đơn của tôi chỉ cho khách; phải đứng trước luật /api/me/**
+                        .requestMatchers("/api/me/cart", "/api/me/cart/**",
+                                "/api/me/orders", "/api/me/orders/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
