@@ -158,6 +158,9 @@ export default function StaffProductListPage() {
                     <Link className="btn sm" to={`/staff/products/${row.id}/edit`}>
                       Sửa
                     </Link>
+                    <Link className="btn sm" to={`/staff/products/${row.id}/media`}>
+                      Ảnh
+                    </Link>
                     <button type="button" className="btn sm" disabled={row.pending} onClick={() => toggleStatus(row)}>
                       {row.status === "ACTIVE" ? "Ẩn" : "Hiện"}
                     </button>
