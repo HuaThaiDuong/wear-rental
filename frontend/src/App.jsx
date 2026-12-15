@@ -10,6 +10,7 @@ import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
+import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -129,6 +130,7 @@ export default function App() {
               <Route path="products" element={<StaffProductListPage />} />
               <Route path="products/new" element={<StaffProductFormPage />} />
               <Route path="products/:id/edit" element={<StaffProductFormPage />} />
+              <Route path="products/:id/media" element={<StaffProductMediaPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
