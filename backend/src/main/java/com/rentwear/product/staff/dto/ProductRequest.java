@@ -9,7 +9,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Body thêm/sửa sản phẩm (contract 4.3, ràng buộc mục 6). Bội số 1.000 và slug kiểm trong service. */
+/**
+ * Body thêm/sửa sản phẩm (contract 4.3, ràng buộc mục 6). Bội số 1.000 và slug kiểm trong service.
+ * imageUrls null: thêm thì chưa có ảnh, sửa thì giữ nguyên ảnh cũ.
+ */
 public record ProductRequest(
         @NotBlank(message = "Tên sản phẩm từ 3 đến 150 ký tự")
         @Size(min = 3, max = 150, message = "Tên sản phẩm từ 3 đến 150 ký tự")
@@ -53,6 +56,5 @@ public record ProductRequest(
         slug = slug == null || slug.isBlank() ? null : slug.trim();
         description = description == null || description.isBlank() ? null : description.trim();
         occasionIds = occasionIds == null ? List.of() : occasionIds;
-        imageUrls = imageUrls == null ? List.of() : imageUrls;
     }
 }

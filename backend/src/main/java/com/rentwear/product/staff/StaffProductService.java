@@ -142,7 +142,7 @@ public class StaffProductService {
         p.setCreatedAt(now);
         p.setUpdatedAt(now);
         p = productRepository.save(p);
-        List<String> stored = saveImages(p, req.imageUrls());
+        List<String> stored = saveImages(p, req.imageUrls() == null ? List.of() : req.imageUrls());
         return StaffProductDetail.of(p, stored.stream().map(mediaUrls::toPublic).toList(), List.of());
     }
 
@@ -160,10 +160,12 @@ public class StaffProductService {
         }
         apply(p, req);
         p.setUpdatedAt(now());
-        // Xóa ảnh cũ → flush → thêm mới, để không vướng uq_product_media_primary (contract 8.4)
-        productMediaRepository.deleteByProductIdAndType(id, ProductMediaType.IMAGE);
-        productMediaRepository.flush();
-        saveImages(p, req.imageUrls());
+        if (req.imageUrls() != null) {
+            // Xóa ảnh cũ → flush → thêm mới, để không vướng uq_product_media_primary (contract 8.4)
+            productMediaRepository.deleteByProductIdAndType(id, ProductMediaType.IMAGE);
+            productMediaRepository.flush();
+            saveImages(p, req.imageUrls());
+        }
         return detail(p);
     }
 
