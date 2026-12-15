@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import Modal from "../../components/Modal.jsx";
 import MediaUploader from "../../components/staff/MediaUploader.jsx";
@@ -22,7 +22,9 @@ function makeSavedKey(images, videos) {
 
 export default function StaffProductMediaPage() {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const createdNotice = Boolean(location.state?.created);
 
   const [productName, setProductName] = useState("");
   const [images, setImages] = useState([]);
@@ -41,7 +43,7 @@ export default function StaffProductMediaPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveInfo, setSaveInfo] = useState("");
-  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+  const [pendingTo, setPendingTo] = useState(null);
 
   const dirty = makeSavedKey(images, videos) !== savedKey;
 
@@ -87,6 +89,37 @@ export default function StaffProductMediaPage() {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
+
+  // Chặn click thẻ <a href> nội bộ khi chưa lưu (nút Đăng xuất là <button> và nút Back trình duyệt không xử lý ở đây)
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onClickCapture = (event) => {
+      const anchor = event.target?.closest?.("a[href]");
+      if (!anchor) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        anchor.target === "_blank" ||
+        anchor.hasAttribute("download") ||
+        anchor.closest(".modal")
+      ) {
+        return;
+      }
+      const url = new URL(anchor.href);
+      if (url.origin !== window.location.origin) return;
+      const to = url.pathname + url.search + url.hash;
+      if (to === location.pathname + location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingTo(to);
+    };
+    document.addEventListener("click", onClickCapture, true);
+    return () => document.removeEventListener("click", onClickCapture, true);
+  }, [dirty, location.pathname, location.search]);
 
   const moveItem = (setter, index, delta) => {
     setter((list) => {
@@ -183,12 +216,16 @@ export default function StaffProductMediaPage() {
     }
   };
 
-  const handleBack = () => {
+  const navigateOrConfirm = (to) => {
     if (dirty) {
-      setConfirmLeaveOpen(true);
+      setPendingTo(to);
       return;
     }
-    navigate(`/staff/products/${id}/edit`);
+    navigate(to);
+  };
+
+  const handleBack = () => {
+    navigateOrConfirm(`/staff/products/${id}/edit`);
   };
 
   if (loading) {
@@ -235,6 +272,22 @@ export default function StaffProductMediaPage() {
           Quay lại
         </button>
       </div>
+
+      {createdNotice && (
+        <div className="form-info media-created-banner" role="status">
+          <span>
+            Đã tạo sản phẩm (đang Ẩn). Bước 2: thêm ảnh/video rồi bấm Lưu. Bước 3–4: bấm &apos;Tiếp: thêm bộ đồ&apos; để thêm bộ đồ và chuyển sang Đang bán.
+          </span>
+          <button
+            type="button"
+            className="btn pri sm"
+            disabled={saving}
+            onClick={() => navigateOrConfirm(`/staff/products/${id}/edit`)}
+          >
+            Tiếp: thêm bộ đồ
+          </button>
+        </div>
+      )}
 
       <section className="card">
         <div className="cardh">
@@ -427,18 +480,22 @@ export default function StaffProductMediaPage() {
       </div>
 
       <Modal
-        open={confirmLeaveOpen}
+        open={pendingTo !== null}
         title="Bỏ thay đổi chưa lưu?"
-        onClose={() => setConfirmLeaveOpen(false)}
+        onClose={() => setPendingTo(null)}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setConfirmLeaveOpen(false)}>
+            <button type="button" className="btn" onClick={() => setPendingTo(null)}>
               Ở lại
             </button>
             <button
               type="button"
               className="btn pri"
-              onClick={() => navigate(`/staff/products/${id}/edit`)}
+              onClick={() => {
+                const to = pendingTo;
+                setPendingTo(null);
+                navigate(to);
+              }}
             >
               Bỏ thay đổi
             </button>
