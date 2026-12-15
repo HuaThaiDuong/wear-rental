@@ -157,6 +157,17 @@ class StaffProductServiceTest {
     }
 
     @Test
+    void update_withoutImageUrls_keepsImages() {
+        categoryAndOccasionsExist();
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "slug-cu")));
+
+        service.update(51L, new ProductRequest("Áo dài", null, null, 3L, 180_000L, 600_000L, "HIDDEN", List.of(), null));
+
+        verify(mediaRepository, never()).deleteByProductIdAndType(any(), any());
+        verify(mediaRepository, never()).saveAll(any());
+    }
+
+    @Test
     void unknownOccasion_isNotFound() {
         given(categoryRepository.findById(3L)).willReturn(Optional.of(category()));
         given(productRepository.exists(any(Specification.class))).willReturn(false);
