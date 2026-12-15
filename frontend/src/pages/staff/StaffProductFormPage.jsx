@@ -205,7 +205,10 @@ export default function StaffProductFormPage() {
         setInfo("Đã lưu");
       } else {
         const created = await api.post("/staff/products", payload);
-        navigate(`/staff/products/${created.id}/media`, { replace: true });
+        navigate(`/staff/products/${created.id}/media`, {
+          replace: true,
+          state: { created: true },
+        });
       }
     } catch (error) {
       if (error?.code === "SLUG_EXISTS") {
@@ -253,6 +256,25 @@ export default function StaffProductFormPage() {
       <form className="card staff-product-form" noValidate onSubmit={handleSubmit}>
         <div className="cardh"><h2>Thông tin sản phẩm</h2></div>
         <div className="card__body staff-product-form__body">
+          {!isEditing && (
+            <div className="form-info">
+              <strong>Các bước thêm sản phẩm:</strong>
+              <ol style={{ margin: "6px 0 0 18px", padding: 0 }}>
+                <li>Nhập thông tin và bấm Lưu (sản phẩm ở trạng thái Ẩn)</li>
+                <li>Thêm ảnh và video</li>
+                <li>Thêm bộ đồ trong kho (size, màu, số lượng)</li>
+                <li>Chuyển trạng thái sang Đang bán</li>
+              </ol>
+            </div>
+          )}
+          {isEditing &&
+            detail?.status === "HIDDEN" &&
+            Array.isArray(detail.items) &&
+            detail.items.length === 0 && (
+              <div className="form-info" role="status">
+                Thêm bộ đồ bên dưới rồi chuyển trạng thái sang Đang bán để khách thấy sản phẩm.
+              </div>
+            )}
           {alert && <div className="form-alert" role="alert">{alert}</div>}
           {info && <div className="form-info" role="status">{info}</div>}
           {categoryLoadError && (
