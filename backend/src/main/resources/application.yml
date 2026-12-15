@@ -43,3 +43,9 @@ app:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
     full-name: ${ADMIN_FULL_NAME:Quản trị RentWear}
+  # Upload ảnh/video thẳng từ trình duyệt. Thiếu khóa thì API xin chữ ký trả 503, vẫn dán link được.
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+    folder: ${CLOUDINARY_FOLDER:rentwear-dev}   # Render: rentwear
