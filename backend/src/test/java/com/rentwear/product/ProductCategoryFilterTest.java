@@ -36,6 +36,9 @@ class ProductCategoryFilterTest {
     @MockitoBean
     private ProductService productService;
 
+    @MockitoBean
+    private ProductDetailService productDetailService;
+
     private final ProductRepository productRepository = mock();
     private final CategoryRepository categoryRepository = mock();
     private final ProductService service = new ProductService(productRepository, null, null, categoryRepository,
