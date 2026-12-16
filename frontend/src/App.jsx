@@ -23,6 +23,7 @@ import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage.jsx";
 import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
+import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import RequireRole from "./auth/RequireRole.jsx";
@@ -113,6 +114,9 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="/account/profile" element={<ProfilePage />} />
           <Route path="/account/password" element={<ChangePasswordPage />} />
+          <Route element={<RequireRole roles={["CUSTOMER"]} />}>
+            <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
+          </Route>
 
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
             <Route path="/staff" element={<DashboardLayout />}>
