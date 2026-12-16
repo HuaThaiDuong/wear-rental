@@ -1,6 +1,9 @@
 package com.rentwear.product.staff;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,6 +26,7 @@ import com.rentwear.common.ApiException;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.common.Slugs;
+import com.rentwear.inventory.InventoryItemRepository;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
@@ -40,6 +44,9 @@ import com.rentwear.product.staff.dto.ItemDto;
 import com.rentwear.product.staff.dto.ProductRequest;
 import com.rentwear.product.staff.dto.StaffProductDetail;
 import com.rentwear.product.staff.dto.StaffProductRow;
+import com.rentwear.rental.OrderCodes;
+import com.rentwear.rental.OrderExpiryService;
+import com.rentwear.rental.RentalOrderItem;
 
 import lombok.RequiredArgsConstructor;
 
@@ -51,6 +58,7 @@ public class StaffProductService {
     static final int MAX_Q = 100;
     // Trùng với đường dẫn /api/products/search của Hiếu nếu sau này có /products/{slug}
     static final String RESERVED_SLUG = "search";
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
 
     private final ProductRepository productRepository;
     private final ProductItemRepository productItemRepository;
@@ -58,6 +66,9 @@ public class StaffProductService {
     private final CategoryRepository categoryRepository;
     private final OccasionRepository occasionRepository;
     private final MediaUrls mediaUrls;
+    private final InventoryItemRepository inventoryItemRepository;
+    private final OrderExpiryService expiry;
+    private final Clock clock;
 
     // 4.1
     @Transactional(readOnly = true)
@@ -203,8 +214,7 @@ public class StaffProductService {
         return productItemRepository.saveAll(created).stream().map(ItemDto::from).toList();
     }
 
-    // 4.7
-    @Transactional
+    // 4.7. Không có @Transactional: expireOverdue() cần kết nối DB riêng, gọi khi đang giữ một kết nối dễ làm cạn pool
     public ItemDto changeItemStatus(Long id, Long itemId, String status) {
         ProductItemStatus target = ProductItemStatus.valueOf(status);
         if (target == ProductItemStatus.RENTED) {
@@ -216,7 +226,18 @@ public class StaffProductService {
         if (item.getStatus() == ProductItemStatus.RENTED) {
             throw new ApiException(HttpStatus.CONFLICT, "ITEM_RENTED", "Bộ đồ đang được thuê, không đổi trạng thái được");
         }
+        if (target == ProductItemStatus.REPAIR || target == ProductItemStatus.RETIRED) {
+            expiry.expireOverdue();
+            List<RentalOrderItem> booked = inventoryItemRepository.findUpcoming(List.of(itemId), LocalDate.now(clock));
+            if (!booked.isEmpty()) {
+                RentalOrderItem next = booked.getFirst();
+                throw new ApiException(HttpStatus.CONFLICT, "ITEM_BOOKED", "Bộ đồ đã có đơn "
+                        + OrderCodes.format(next.getOrder().getId()) + " từ " + next.getStartDate().format(DAY_MONTH)
+                        + ", xử lý đơn đó trước");
+            }
+        }
         item.setStatus(target);
+        productItemRepository.save(item);
         return ItemDto.from(item);
     }
 
