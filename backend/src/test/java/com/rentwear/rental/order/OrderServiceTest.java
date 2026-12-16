@@ -96,6 +96,7 @@ class OrderServiceTest {
         vest.setPricePerDay(300_000L);
         vest.setDepositAmount(1_500_000L);
         vest.setStatus(ProductStatus.ACTIVE);
+        vest.setRentCount(5);
     }
 
     private CartItem line(Long id, LocalDate start, LocalDate end, int qty) {
@@ -321,6 +322,7 @@ class OrderServiceTest {
         assertThat(o.getCancelFee()).isZero();
         assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
         assertThat(o.getCancelledBy()).isEqualTo(CancelledBy.STAFF);
+        assertThat(vest.getRentCount()).isEqualTo(4);
     }
 
     @Test

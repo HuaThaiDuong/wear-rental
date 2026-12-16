@@ -10,10 +10,14 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,9 +55,6 @@ import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.store.StoreStatus;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.TypedQuery;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -66,6 +67,7 @@ public class OrderService {
     static final int MAX_PENDING = 3;
     static final int MAX_LIMIT = 50;
     private static final String OVERLAP_CONSTRAINT = "ex_rental_item_no_overlap";
+    static final String LATE_PAYMENT_REASON = "Thanh toán sau khi hết giờ giữ đồ, đồ đã có người khác đặt";
     private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
 
     private final RentalOrderRepository orderRepository;
@@ -80,10 +82,6 @@ public class OrderService {
     private final OrderMapper mapper;
     private final CartService cartService;
     private final Clock clock;
-
-    // Danh sách đơn lọc nhiều trạng thái: RentalOrderRepository nằm ngoài phạm vi D3 nên viết JPQL ở đây
-    @PersistenceContext
-    private EntityManager em;
 
     /** Checkout đúng 9 bước contract 7.1, một transaction. */
     @Transactional
@@ -183,20 +181,15 @@ public class OrderService {
         if (limit < 1 || limit > MAX_LIMIT) {
             throw ApiException.badRequest("limit phải từ 1 đến " + MAX_LIMIT);
         }
-        String where = " from RentalOrder o where o.userId = :userId"
-                + (statuses.isEmpty() ? "" : " and o.status in :statuses");
-        TypedQuery<Long> count = em.createQuery("select count(o)" + where, Long.class);
-        TypedQuery<RentalOrder> rows = em.createQuery("select o" + where + " order by o.createdAt desc, o.id desc",
-                RentalOrder.class);
-        for (TypedQuery<?> q : List.of(count, rows)) {
-            q.setParameter("userId", userId);
-            if (!statuses.isEmpty()) {
-                q.setParameter("statuses", statuses);
-            }
+        List<Specification<RentalOrder>> specs = new ArrayList<>();
+        specs.add((root, query, cb) -> cb.equal(root.get("userId"), userId));
+        if (!statuses.isEmpty()) {
+            specs.add((root, query, cb) -> root.get("status").in(statuses));
         }
-        List<RentalOrder> orders = rows.setFirstResult((page - 1) * limit).setMaxResults(limit).getResultList();
-        return PageResponse.of(new PageImpl<>(mapper.toSummaries(orders), PageRequest.of(page - 1, limit),
-                count.getSingleResult()));
+        Page<RentalOrder> orders = orderRepository.findAll(Specification.allOf(specs),
+                PageRequest.of(page - 1, limit, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+        return PageResponse.of(new PageImpl<>(mapper.toSummaries(orders.getContent()), orders.getPageable(),
+                orders.getTotalElements()));
     }
 
     @Transactional(readOnly = true)
@@ -219,7 +212,7 @@ public class OrderService {
     /**
      * Hủy đơn đã khóa (findWithLockById). waiveFee = true (nhân viên): đơn PENDING_PAYMENT hoặc CONFIRMED,
      * không phí, không chặn theo ngày nhận, đã thu bao nhiêu hoàn bấy nhiêu. Đơn đã trả → dòng REFUND PENDING.
-     * Nhả lịch mọi bộ đồ của đơn.
+     * Nhả lịch mọi bộ đồ của đơn; đơn CONFIRMED thì rentCount −1 mỗi bộ (khách lẫn nhân viên hủy).
      */
     public void cancel(RentalOrder order, CancelledBy by, String reason, boolean waiveFee) {
         Instant now = Instant.now(clock);
@@ -237,6 +230,73 @@ public class OrderService {
             fee = c.cancelFee();
             refund = c.refundAmount();
         }
+        if (status == RentalOrderStatus.CONFIRMED) {
+            addRentCount(order, -1);
+        }
+        close(order, by, reason, fee, refund, now);
+    }
+
+    /**
+     * Ghi nhận một khoản thu (nhân viên 9.3, PayOS 8.2/8.3). Khóa đơn; payment đã PAID thì không làm gì.
+     * Gọi lặp (webhook gửi lại) an toàn: trạng thái đơn xét sau khi khóa nên đơn chỉ chuyển trạng thái một lần.
+     * Đơn PENDING_PAYMENT → CONFIRMED. Đơn EXPIRED: mọi bộ còn trống (isItemFree, bỏ qua chính đơn này) thì bật lại
+     * lịch rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược lại (PayOS) đơn
+     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Trạng thái khác: chỉ ghi payment, đơn giữ nguyên.
+     */
+    @Transactional
+    public RentalOrder markPaid(Long orderId, Payment payment, boolean failIfTaken) {
+        RentalOrder order = orderRepository.findWithLockById(orderId).orElseThrow(OrderService::orderNotFound);
+        if (payment.getStatus() == PaymentStatus.PAID) {
+            return order;
+        }
+        Instant now = Instant.now(clock);
+        RentalOrderStatus status = order.getStatus();
+        // Kiểm tra trước rồi mới bật active: bật trước thì EXCLUDE báo lỗi làm hỏng transaction
+        boolean taken = status == RentalOrderStatus.EXPIRED && !order.getItems().stream()
+                .allMatch(i -> availability.isItemFree(i.getProductItem().getId(), order.getStartDate(),
+                        order.getEndDate(), orderId));
+        if (taken && failIfTaken) {
+            throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE", "Đồ của đơn này đã có người khác đặt");
+        }
+        payment.setStatus(PaymentStatus.PAID);
+        payment.setPaidAt(now);
+        paymentRepository.save(payment);
+        if (taken) {
+            close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), now);
+            return order;
+        }
+        if (status != RentalOrderStatus.PENDING_PAYMENT && status != RentalOrderStatus.EXPIRED) {
+            return order;
+        }
+        order.getItems().forEach(i -> i.setActive(true));
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+        order.setPaidAt(now);
+        order.setHoldExpiresAt(null);
+        order.setUpdatedAt(now);
+        addRentCount(order, 1);
+        try {
+            orderRepository.flush();
+        } catch (DataAccessException e) {
+            // Có người giữ bộ đồ ngay sau isItemFree. Transaction đã hỏng: chỉ ném lỗi (PayOS sẽ gửi lại webhook)
+            if (causedBy(e, OVERLAP_CONSTRAINT)) {
+                throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE", "Đồ của đơn này đã có người khác đặt");
+            }
+            throw e;
+        }
+        return order;
+    }
+
+    /** rentCount mỗi sản phẩm += delta × số bộ của đơn, không xuống dưới 0. */
+    private static void addRentCount(RentalOrder order, int delta) {
+        // ponytail: đọc-sửa-ghi trên entity, hai đơn cùng sản phẩm xác nhận đồng thời có thể mất một lần đếm;
+        // cần chính xác thì đổi sang UPDATE products SET rent_count = rent_count + :n
+        Map<Product, Long> perProduct = order.getItems().stream()
+                .collect(Collectors.groupingBy(RentalOrderItem::getProduct, Collectors.counting()));
+        perProduct.forEach((p, n) -> p.setRentCount((int) Math.max(0, p.getRentCount() + delta * n)));
+    }
+
+    /** Đơn → CANCELLED, nhả lịch mọi bộ; refund > 0 thì thêm dòng REFUND PENDING. */
+    private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund, Instant now) {
         order.setStatus(RentalOrderStatus.CANCELLED);
         order.setCancelledAt(now);
         order.setCancelledBy(by);
