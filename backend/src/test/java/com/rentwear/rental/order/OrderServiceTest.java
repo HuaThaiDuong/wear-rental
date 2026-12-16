@@ -1,0 +1,333 @@
+package com.rentwear.rental.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.dao.DataIntegrityViolationException;
+
+import com.rentwear.common.MediaUrls;
+import com.rentwear.config.TimeConfig;
+import com.rentwear.payment.Payment;
+import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentRepository;
+import com.rentwear.payment.PaymentStatus;
+import com.rentwear.payment.PaymentType;
+import com.rentwear.product.Product;
+import com.rentwear.product.ProductItem;
+import com.rentwear.product.ProductMediaRepository;
+import com.rentwear.product.ProductSize;
+import com.rentwear.product.ProductStatus;
+import com.rentwear.rental.AvailabilityService;
+import com.rentwear.rental.CancelledBy;
+import com.rentwear.rental.OrderExpiryService;
+import com.rentwear.rental.RentalDates;
+import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.RentalOrderItem;
+import com.rentwear.rental.RentalOrderRepository;
+import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.rental.RentalPolicies;
+import com.rentwear.rental.cart.CartItem;
+import com.rentwear.rental.cart.CartItemRepository;
+import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.order.dto.CheckoutRequest;
+import com.rentwear.rental.order.dto.OrderDto;
+import com.rentwear.store.Store;
+import com.rentwear.store.StoreRepository;
+import com.rentwear.store.StoreStatus;
+
+class OrderServiceTest {
+    private static final Long USER = 3L;
+    // Hôm nay 16/12/2026 10:00 giờ VN
+    private static final Instant NOW = Instant.parse("2026-12-16T03:00:00Z");
+    private static final LocalDate START = LocalDate.parse("2026-12-20");
+    private static final LocalDate END = LocalDate.parse("2026-12-22");
+
+    private final RentalOrderRepository orderRepository = mock();
+    private final CartItemRepository cartItemRepository = mock();
+    private final StoreRepository storeRepository = mock();
+    private final PaymentRepository paymentRepository = mock();
+    private final AvailabilityService availability = mock();
+    private final OrderExpiryService expiry = mock();
+    private final RentalPolicies policies = mock();
+    private final OrderService service;
+    private final Product vest = new Product();
+
+    OrderServiceTest() {
+        Clock clock = Clock.fixed(NOW, TimeConfig.VIETNAM);
+        CancellationPolicy cancellation = new CancellationPolicy(policies);
+        OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
+                cancellation);
+        service = new OrderService(orderRepository, cartItemRepository, storeRepository, paymentRepository,
+                availability, new RentalDates(clock, policies), policies, expiry, cancellation, mapper,
+                mock(CartService.class), clock);
+    }
+
+    @BeforeEach
+    void setUp() {
+        given(policies.minLeadDays()).willReturn(1);
+        given(policies.bookingWindowDays()).willReturn(90);
+        given(policies.minRentalDays()).willReturn(1);
+        given(policies.maxRentalDays()).willReturn(14);
+        given(policies.holdMinutes()).willReturn(15);
+        given(policies.freeCancelHours()).willReturn(48);
+        given(policies.cancelFeePercent()).willReturn(30);
+        vest.setId(4L);
+        vest.setName("Vest nam 6 cúc dáng ôm");
+        vest.setSlug("vest-nam-6-cuc-dang-om");
+        vest.setPricePerDay(300_000L);
+        vest.setDepositAmount(1_500_000L);
+        vest.setStatus(ProductStatus.ACTIVE);
+    }
+
+    private CartItem line(Long id, LocalDate start, LocalDate end, int qty) {
+        CartItem c = new CartItem();
+        c.setId(id);
+        c.setUserId(USER);
+        c.setProduct(vest);
+        c.setSize(ProductSize.M);
+        c.setColor("Đen");
+        c.setStartDate(start);
+        c.setEndDate(end);
+        c.setQuantity(qty);
+        return c;
+    }
+
+    private void cartHas(CartItem... lines) {
+        List<Long> ids = Arrays.stream(lines).map(CartItem::getId).toList();
+        given(cartItemRepository.findByIdInAndUserIdOrderByIdAsc(ids, USER)).willReturn(List.of(lines));
+    }
+
+    private static List<ProductItem> items(long... ids) {
+        return Arrays.stream(ids).mapToObj(id -> {
+            ProductItem i = new ProductItem();
+            i.setId(id);
+            i.setSize(ProductSize.M);
+            i.setColor("Đen");
+            return i;
+        }).toList();
+    }
+
+    private static CheckoutRequest request(Long... ids) {
+        return new CheckoutRequest(List.of(ids), " Nguyễn Văn A ", "0912.345 678", "Nhận buổi chiều");
+    }
+
+    @Test
+    void checkout_threePendingOrders_tooManyPending() {
+        given(orderRepository.countByUserIdAndStatus(USER, RentalOrderStatus.PENDING_PAYMENT)).willReturn(3L);
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("code", "TOO_MANY_PENDING")
+                .hasMessage("Bạn đang có 3 đơn chờ thanh toán, hãy thanh toán hoặc hủy bớt");
+        InOrder order = inOrder(expiry, orderRepository);
+        order.verify(expiry).expireOverdue();
+        order.verify(orderRepository).countByUserIdAndStatus(USER, RentalOrderStatus.PENDING_PAYMENT);
+        verify(cartItemRepository, never()).findByIdInAndUserIdOrderByIdAsc(any(), any());
+    }
+
+    @Test
+    void checkout_cartItemOfOtherUser_notFound() {
+        given(cartItemRepository.findByIdInAndUserIdOrderByIdAsc(List.of(7L, 99L), USER))
+                .willReturn(List.of(line(7L, START, END, 1)));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L, 99L)))
+                .hasFieldOrPropertyWithValue("code", "NOT_FOUND")
+                .hasMessage("Không tìm thấy món trong giỏ");
+    }
+
+    @Test
+    void checkout_differentDates_datesMismatch() {
+        cartHas(line(7L, START, END, 1), line(8L, START, END.plusDays(1), 1));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L, 8L)))
+                .hasFieldOrPropertyWithValue("code", "DATES_MISMATCH")
+                .hasMessage("Các món trong một đơn phải cùng ngày nhận và ngày trả");
+        verify(availability, never()).pickFreeItems(any(), any(), any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void checkout_pickFreeItemsReturnsFewer_itemsUnavailable() {
+        cartHas(line(7L, START, END, 2));
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", START, END, 2)).willReturn(items(13));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("code", "ITEMS_UNAVAILABLE")
+                .hasMessage("Vest nam 6 cúc dáng ôm (M, Đen) chỉ còn 1 bộ trống từ 20/12 đến 22/12");
+        verify(orderRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void checkout_overlapConstraintOnFlush_itemsUnavailable_cartKept() {
+        cartHas(line(7L, START, END, 1));
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", START, END, 1)).willReturn(items(13));
+        given(storeRepository.findAllByStatusOrderBySortOrderAsc(StoreStatus.ACTIVE)).willReturn(List.of(new Store()));
+        given(orderRepository.saveAndFlush(any())).willThrow(new DataIntegrityViolationException("could not execute",
+                new RuntimeException("ERROR: conflicting key value violates exclusion constraint "
+                        + "\"ex_rental_item_no_overlap\"")));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("code", "ITEMS_UNAVAILABLE")
+                .hasMessage("Đồ vừa có người khác đặt, vui lòng chọn lại");
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    void checkout_ok_snapshotsPrices_holds15Minutes_deletesCartLines() {
+        CartItem cartLine = line(7L, START, END, 2);
+        cartHas(cartLine);
+        given(orderRepository.countByUserIdAndStatus(USER, RentalOrderStatus.PENDING_PAYMENT)).willReturn(2L);
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", START, END, 2)).willReturn(items(14, 13));
+        Store first = new Store();
+        given(storeRepository.findAllByStatusOrderBySortOrderAsc(StoreStatus.ACTIVE)).willReturn(List.of(first, new Store()));
+        AtomicLong ids = new AtomicLong(500);
+        given(orderRepository.saveAndFlush(any())).willAnswer(inv -> {
+            RentalOrder o = inv.getArgument(0);
+            o.setId(123L);
+            o.getItems().forEach(i -> i.setId(ids.incrementAndGet()));
+            return o;
+        });
+
+        OrderDto dto = service.checkout(USER, "customer@rentwear.test", request(7L));
+
+        ArgumentCaptor<RentalOrder> saved = ArgumentCaptor.forClass(RentalOrder.class);
+        verify(orderRepository).saveAndFlush(saved.capture());
+        RentalOrder o = saved.getValue();
+        assertThat(o.getStore()).isSameAs(first);
+        assertThat(o.getUserId()).isEqualTo(USER);
+        assertThat(o.getCustomerEmail()).isEqualTo("customer@rentwear.test");
+        assertThat(o.getCustomerName()).isEqualTo("Nguyễn Văn A");
+        assertThat(o.getCustomerPhone()).isEqualTo("0912345678");
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
+        assertThat(o.getHoldExpiresAt()).isEqualTo(NOW.plusSeconds(15 * 60));
+        assertThat(o.getRentalDays()).isEqualTo(3);
+        assertThat(o.getRentalFee()).isEqualTo(1_800_000L);
+        assertThat(o.getDepositAmount()).isEqualTo(3_000_000L);
+        assertThat(o.getTotalAmount()).isEqualTo(4_800_000L);
+        // Chèn theo id bộ đồ tăng dần
+        assertThat(o.getItems()).extracting(i -> i.getProductItem().getId()).containsExactly(13L, 14L);
+        assertThat(o.getItems()).allSatisfy(i -> {
+            assertThat(i.getActive()).isTrue();
+            assertThat(i.getRentalFee()).isEqualTo(900_000L);
+            assertThat(i.getProductName()).isEqualTo("Vest nam 6 cúc dáng ôm");
+        });
+        verify(cartItemRepository).deleteAll(List.of(cartLine));
+
+        assertThat(dto.code()).isEqualTo("RW000123");
+        assertThat(dto.canPay()).isTrue();
+        assertThat(dto.items()).hasSize(2);
+        assertThat(dto.cancellation().allowed()).isTrue();
+    }
+
+    private RentalOrder placed(RentalOrderStatus status, LocalDate start) {
+        RentalOrder o = new RentalOrder();
+        o.setId(123L);
+        o.setUserId(USER);
+        o.setStore(new Store());
+        o.setStatus(status);
+        o.setStartDate(start);
+        o.setEndDate(start.plusDays(2));
+        o.setRentalFee(1_800_000L);
+        o.setDepositAmount(3_000_000L);
+        o.setTotalAmount(4_800_000L);
+        RentalOrderItem i = new RentalOrderItem();
+        i.setId(501L);
+        i.setOrder(o);
+        i.setProduct(vest);
+        i.setProductName(vest.getName());
+        i.setSize(ProductSize.M);
+        i.setActive(true);
+        o.getItems().add(i);
+        return o;
+    }
+
+    @Test
+    void cancelMine_paidOrder_freeWindow_refundsAll_releasesItems() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, START);
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+
+        OrderDto dto = service.cancelMine(USER, 123L, "Đổi lịch cưới");
+
+        assertThat(dto.status()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(dto.cancelledBy()).isEqualTo(CancelledBy.CUSTOMER);
+        assertThat(dto.cancelFee()).isZero();
+        assertThat(dto.refundAmount()).isEqualTo(4_800_000L);
+        assertThat(o.getItems()).allSatisfy(i -> assertThat(i.getActive()).isFalse());
+        ArgumentCaptor<Payment> refund = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(refund.capture());
+        assertThat(refund.getValue().getType()).isEqualTo(PaymentType.REFUND);
+        assertThat(refund.getValue().getMethod()).isEqualTo(PaymentMethod.BANK_TRANSFER);
+        assertThat(refund.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(refund.getValue().getAmount()).isEqualTo(4_800_000L);
+    }
+
+    @Test
+    void cancelMine_paidOrder_afterFreeWindow_fee30Percent() {
+        // Nhận 17/12: mốc miễn phí = 0h 15/12 giờ VN, đã qua
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-17"));
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+
+        OrderDto dto = service.cancelMine(USER, 123L, null);
+
+        assertThat(dto.cancelFee()).isEqualTo(540_000L);
+        assertThat(dto.refundAmount()).isEqualTo(4_260_000L);
+    }
+
+    @Test
+    void cancelMine_pendingOrder_noRefundPayment() {
+        RentalOrder o = placed(RentalOrderStatus.PENDING_PAYMENT, START);
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+
+        service.cancelMine(USER, 123L, null);
+
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(o.getItems()).allSatisfy(i -> assertThat(i.getActive()).isFalse());
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelMine_otherUsersOrder_notFound() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, START);
+        o.setUserId(99L);
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+
+        assertThatThrownBy(() -> service.cancelMine(USER, 123L, null)).hasFieldOrPropertyWithValue("code", "NOT_FOUND");
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void cancel_staffWaivesFee_evenOnStartDay() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-16"));
+
+        service.cancel(o, CancelledBy.STAFF, "Khách gọi điện báo hủy", true);
+
+        assertThat(o.getCancelFee()).isZero();
+        assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
+        assertThat(o.getCancelledBy()).isEqualTo(CancelledBy.STAFF);
+    }
+
+    @Test
+    void parseStatuses_commaList_unknownIs400() {
+        assertThat(OrderService.parseStatuses("CANCELLED, EXPIRED,")).containsExactly(RentalOrderStatus.CANCELLED,
+                RentalOrderStatus.EXPIRED);
+        assertThat(OrderService.parseStatuses(null)).isEmpty();
+        assertThatThrownBy(() -> OrderService.parseStatuses("PAID")).hasFieldOrPropertyWithValue("code", "BAD_REQUEST");
+    }
+}

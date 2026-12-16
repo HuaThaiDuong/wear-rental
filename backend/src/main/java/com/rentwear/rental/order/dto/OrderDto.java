@@ -1,0 +1,39 @@
+package com.rentwear.rental.order.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.rentwear.rental.CancelledBy;
+import com.rentwear.rental.OrderChannel;
+import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.store.StoreDto;
+
+/** Khách xem đơn của mình (contract 4). items xếp theo productName, size, id. */
+public record OrderDto(
+        Long id,
+        String code,
+        RentalOrderStatus status,
+        OrderChannel channel,
+        StoreDto store,
+        LocalDate startDate,
+        LocalDate endDate,
+        Integer rentalDays,
+        String customerName,
+        String customerPhone,
+        String note,
+        Long rentalFee,
+        Long depositAmount,
+        Long totalAmount,
+        Instant holdExpiresAt,
+        Instant paidAt,
+        Instant createdAt,
+        Instant cancelledAt,
+        CancelledBy cancelledBy,
+        String cancelReason,
+        Long cancelFee,
+        Long refundAmount,
+        List<OrderItemDto> items,
+        boolean canPay,
+        CancellationDto cancellation) {
+}

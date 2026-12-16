@@ -2,9 +2,14 @@ package com.rentwear.rental;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.hibernate.annotations.BatchSize;
 
 import com.rentwear.store.Store;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,6 +20,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -110,4 +116,9 @@ public class RentalOrder {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    // Các bộ đồ của đơn. BatchSize: danh sách đơn nạp items theo lô, không mỗi đơn một câu SQL
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+    @BatchSize(size = 50)
+    private List<RentalOrderItem> items = new ArrayList<>();
 }

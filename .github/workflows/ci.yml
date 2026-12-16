@@ -18,6 +18,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Maven do mvnw tự tải (~/.m2/wrapper); cache lại để job không hỏng khi tải lỗi
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
       - run: chmod +x mvnw          # mvnw trên repo chưa có quyền chạy (mode 644)
       - run: ./mvnw -B -q test
   frontend:
