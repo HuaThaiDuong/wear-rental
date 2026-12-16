@@ -1,0 +1,176 @@
+package com.rentwear.rental.staff;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.rentwear.common.ApiException;
+import com.rentwear.common.PageResponse;
+import com.rentwear.payment.Payment;
+import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentStatus;
+import com.rentwear.payment.PaymentType;
+import com.rentwear.rental.CancelledBy;
+import com.rentwear.rental.OrderCodes;
+import com.rentwear.rental.OrderExpiryService;
+import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.RentalOrderItem;
+import com.rentwear.rental.RentalOrderRepository;
+import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.rental.order.OrderMapper;
+import com.rentwear.rental.order.OrderService;
+import com.rentwear.rental.order.dto.OrderItemDto;
+import com.rentwear.rental.staff.dto.ConfirmPaymentRequest;
+import com.rentwear.rental.staff.dto.PaymentRowDto;
+import com.rentwear.rental.staff.dto.StaffOrderDetail;
+import com.rentwear.rental.staff.dto.StaffOrderRow;
+import com.rentwear.store.StoreDto;
+import com.rentwear.user.UserRepository;
+
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * API nhân viên: đơn thuê (contract 9). Không có @Transactional: expireOverdue() cần kết nối DB riêng, gọi khi
+ * đang giữ một kết nối dễ làm cạn pool. Gọi nó trước, phần còn lại chạy trong TransactionTemplate.
+ */
+@Service
+@RequiredArgsConstructor
+public class StaffOrderService {
+    static final int MAX_LIMIT = 100;
+
+    private final RentalOrderRepository orderRepository;
+    private final UserRepository userRepository;
+    private final OrderService orderService;
+    private final OrderMapper mapper;
+    private final OrderExpiryService expiry;
+    private final TransactionTemplate tx;
+    private final EntityManager em;
+    private final Clock clock;
+
+    public PageResponse<StaffOrderRow> list(String q, String status, LocalDate from, LocalDate to, String sort,
+            int page, int limit) {
+        if (page < 1) {
+            throw ApiException.badRequest("page phải từ 1 trở lên");
+        }
+        if (limit < 1 || limit > MAX_LIMIT) {
+            throw ApiException.badRequest("limit phải từ 1 đến " + MAX_LIMIT);
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw ApiException.badRequest("Ngày bắt đầu lọc phải trước hoặc bằng ngày kết thúc");
+        }
+        Sort order = switch (sort == null ? "newest" : sort) {
+            case "newest" -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+            case "pickup" -> Sort.by("startDate", "id");
+            default -> throw ApiException.badRequest("sort phải là newest hoặc pickup");
+        };
+        List<Specification<RentalOrder>> specs = new ArrayList<>();
+        if (q != null && !q.isBlank()) {
+            specs.add(StaffOrderSpecs.matches(q.trim()));
+        }
+        List<RentalOrderStatus> statuses = OrderService.parseStatuses(status);
+        if (!statuses.isEmpty()) {
+            specs.add(StaffOrderSpecs.statusIn(statuses));
+        }
+        if (from != null) {
+            specs.add(StaffOrderSpecs.startFrom(from));
+        }
+        if (to != null) {
+            specs.add(StaffOrderSpecs.startTo(to));
+        }
+        expiry.expireOverdue();
+        return tx.execute(s -> PageResponse.of(orderRepository
+                .findAll(Specification.allOf(specs), PageRequest.of(page - 1, limit, order))
+                .map(o -> new StaffOrderRow(o.getId(), OrderCodes.format(o.getId()), o.getStatus(), o.getChannel(),
+                        o.getCustomerName(), o.getCustomerPhone(), o.getStartDate(), o.getEndDate(),
+                        o.getItems().size(), o.getTotalAmount(), o.getPaidAt(), o.getHoldExpiresAt(),
+                        o.getCreatedAt()))));
+    }
+
+    public StaffOrderDetail get(Long id) {
+        expiry.expireOverdue();
+        return tx.execute(s -> detail(orderRepository.findById(id).orElseThrow(StaffOrderService::notFound)));
+    }
+
+    /** 9.3: ghi khoản thu CASH/BANK_TRANSFER của nhân viên rồi markPaid; payment PayOS đang chờ → CANCELLED. */
+    public StaffOrderDetail confirmPayment(Long id, Long staffId, ConfirmPaymentRequest req) {
+        expiry.expireOverdue();
+        return tx.execute(s -> {
+            RentalOrder order = orderRepository.findWithLockById(id).orElseThrow(StaffOrderService::notFound);
+            if (order.getStatus() != RentalOrderStatus.PENDING_PAYMENT
+                    && order.getStatus() != RentalOrderStatus.EXPIRED) {
+                throw new ApiException(HttpStatus.CONFLICT, "INVALID_ORDER_STATUS",
+                        "Chỉ xác nhận thu tiền được đơn chờ thanh toán hoặc hết hạn");
+            }
+            // ponytail: chưa hủy link PayOS, D5 thêm khi có PayOsClient
+            payments(id).stream()
+                    .filter(p -> p.getMethod() == PaymentMethod.PAYOS && p.getStatus() == PaymentStatus.PENDING)
+                    .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
+            Payment p = new Payment();
+            p.setOrder(order);
+            p.setType(PaymentType.CHARGE);
+            p.setMethod(PaymentMethod.valueOf(req.method()));
+            p.setAmount(order.getTotalAmount());
+            p.setStatus(PaymentStatus.PENDING);
+            p.setReference(req.reference());
+            p.setNote(req.note());
+            p.setCreatedBy(userRepository.getReferenceById(staffId));
+            p.setCreatedAt(Instant.now(clock));
+            orderService.markPaid(id, p, true);
+            return detail(order);
+        });
+    }
+
+    /** 9.4: không tính phí, đã thu bao nhiêu hoàn bấy nhiêu (OrderService.cancel với waiveFee). */
+    public StaffOrderDetail cancel(Long id, String reason) {
+        expiry.expireOverdue();
+        return tx.execute(s -> {
+            RentalOrder order = orderRepository.findWithLockById(id).orElseThrow(StaffOrderService::notFound);
+            orderService.cancel(order, CancelledBy.STAFF, reason, true);
+            return detail(order);
+        });
+    }
+
+    private List<Payment> payments(Long orderId) {
+        return em.createQuery("select p from Payment p left join fetch p.createdBy where p.order.id = :orderId "
+                + "order by p.createdAt, p.id", Payment.class)
+                .setParameter("orderId", orderId)
+                .getResultList();
+    }
+
+    private StaffOrderDetail detail(RentalOrder o) {
+        List<RentalOrderItem> items = mapper.sortedItems(o);
+        Map<Long, String> thumbs = mapper.thumbnails(items.stream().map(i -> i.getProduct().getId()).distinct().toList());
+        List<StaffOrderDetail.Item> itemRows = items.stream().map(i -> {
+            OrderItemDto d = mapper.toItemDto(i, thumbs);
+            return new StaffOrderDetail.Item(d.id(), d.productId(), d.productSlug(), d.productName(),
+                    d.thumbnailUrl(), d.size(), d.color(), d.pricePerDay(), d.depositAmount(), d.rentalFee(),
+                    i.getProductItem().getId(), i.getProductItem().getCode(), i.getProductItem().getStatus(),
+                    i.getActive());
+        }).toList();
+        RentalOrderStatus st = o.getStatus();
+        return new StaffOrderDetail(o.getId(), OrderCodes.format(o.getId()), st, o.getChannel(),
+                StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
+                o.getUserId(), o.getCustomerName(), o.getCustomerPhone(), o.getCustomerEmail(), o.getNote(),
+                o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
+                o.getHoldExpiresAt(), o.getPaidAt(), o.getCreatedAt(),
+                o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
+                itemRows, payments(o.getId()).stream().map(PaymentRowDto::from).toList(),
+                st == RentalOrderStatus.PENDING_PAYMENT || st == RentalOrderStatus.EXPIRED,
+                st == RentalOrderStatus.PENDING_PAYMENT || st == RentalOrderStatus.CONFIRMED);
+    }
+
+    private static ApiException notFound() {
+        return ApiException.notFound("Không tìm thấy đơn thuê");
+    }
+}
