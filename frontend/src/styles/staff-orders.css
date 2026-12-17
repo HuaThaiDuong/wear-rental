@@ -166,3 +166,152 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* TU2 · Danh sách đơn thuê */
+.dash .so-list-page { min-width: 0; }
+
+.dash .so-list-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line, #e4e7ec);
+}
+
+.dash .so-list-tab {
+  flex: 0 0 auto;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-2, #667085);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dash .so-list-tab:hover,
+.dash .so-list-tab[aria-selected="true"] {
+  color: var(--green-700, #40813d);
+}
+
+.dash .so-list-tab[aria-selected="true"] {
+  border-bottom-color: var(--green-700, #40813d);
+}
+
+.dash .so-list-tab:focus-visible,
+.dash .so-list-row:focus-visible {
+  outline: 3px solid rgba(64, 129, 61, 0.35);
+  outline-offset: -2px;
+}
+
+.dash .so-list-toolbar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dash .so-list-search {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: min(100%, 280px);
+}
+
+.dash .so-list-search .inp {
+  min-width: 0;
+  flex: 1;
+}
+
+.dash .so-list-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(145px, 1fr));
+  gap: 6px 10px;
+}
+
+.dash .so-list-date-field,
+.dash .so-list-sort-field {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2, #667085);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dash .so-list-date-field .inp,
+.dash .so-list-sort-field .inp {
+  min-width: 0;
+}
+
+.dash .so-list-date-field .inp[aria-invalid="true"] {
+  border-color: #b42318;
+}
+
+.dash .so-list-date-error {
+  grid-column: 1 / -1;
+  color: #b42318;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dash .so-list-sort-field { min-width: 175px; }
+.dash .so-list-clear { white-space: nowrap; }
+.dash .so-list-card { min-width: 0; overflow: hidden; }
+.dash .so-list-scroll { max-width: 100%; }
+.dash .so-list-table { min-width: 900px; }
+.dash .so-list-row { cursor: pointer; }
+
+.dash .so-list-row:hover td,
+.dash .so-list-row:focus-visible td {
+  background: #f5f8f4;
+}
+
+.dash .so-list-code {
+  color: var(--green-700, #40813d);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dash .so-list-dates,
+.dash .so-list-total { white-space: nowrap; }
+
+.dash .so-list-count {
+  margin: 0;
+  color: var(--ink-2, #667085);
+  font-size: 13px;
+}
+
+.dash .so-list-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .dash .so-list-toolbar { align-items: stretch; }
+  .dash .so-list-search { flex-basis: 100%; }
+  .dash .so-list-date-fields { flex: 1 1 320px; }
+}
+
+@media (max-width: 560px) {
+  .dash .so-list-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash .so-list-search { min-width: 0; }
+  .dash .so-list-date-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .so-list-sort-field { min-width: 0; }
+
+  .dash .so-list-search .btn,
+  .dash .so-list-clear { min-height: 40px; }
+}
