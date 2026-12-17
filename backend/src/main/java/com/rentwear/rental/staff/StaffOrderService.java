@@ -102,7 +102,7 @@ public class StaffOrderService {
         return tx.execute(s -> detail(orderRepository.findById(id).orElseThrow(StaffOrderService::notFound)));
     }
 
-    /** 9.3: ghi khoản thu CASH/BANK_TRANSFER của nhân viên rồi markPaid; payment PayOS đang chờ → CANCELLED. */
+    /** 9.3: ghi khoản thu CASH/BANK_TRANSFER của nhân viên rồi markPaid; payment VNPay đang chờ → CANCELLED. */
     public StaffOrderDetail confirmPayment(Long id, Long staffId, ConfirmPaymentRequest req) {
         expiry.expireOverdue();
         return tx.execute(s -> {
@@ -112,9 +112,10 @@ public class StaffOrderService {
                 throw new ApiException(HttpStatus.CONFLICT, "INVALID_ORDER_STATUS",
                         "Chỉ xác nhận thu tiền được đơn chờ thanh toán hoặc hết hạn");
             }
-            // ponytail: chưa hủy link PayOS, D5 thêm khi có PayOsClient
+            // Không gọi VNPay: khách lỡ trả sau đó thì IPN ghi trả thừa (markPaid). PAYOS còn trong dữ liệu mẫu V17
             payments(id).stream()
-                    .filter(p -> p.getMethod() == PaymentMethod.PAYOS && p.getStatus() == PaymentStatus.PENDING)
+                    .filter(p -> (p.getMethod() == PaymentMethod.VNPAY || p.getMethod() == PaymentMethod.PAYOS)
+                            && p.getStatus() == PaymentStatus.PENDING)
                     .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
             Payment p = new Payment();
             p.setOrder(order);

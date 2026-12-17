@@ -123,8 +123,22 @@ class SecurityConfigTest {
     }
 
     @Test
-    void payosWebhook_withoutToken_notRejected() throws Exception {
+    void vnpayIpnAndReturn_withoutToken_notRejected() throws Exception {
+        mockMvc.perform(get("/api/payments/vnpay/ipn?vnp_TxnRef=1")).andExpect(passedSecurity());
+        mockMvc.perform(get("/api/payments/vnpay/return?vnp_TxnRef=1")).andExpect(passedSecurity());
+    }
+
+    @Test
+    void oldPayosWebhook_withoutToken_401() throws Exception {
         mockMvc.perform(post("/api/payments/payos/webhook").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void customer_passesPaymentRules_staff403() throws Exception {
+        mockMvc.perform(post("/api/me/orders/1/payment").header("Authorization", "Bearer " + tokenFor(Role.CUSTOMER)))
                 .andExpect(passedSecurity());
+        mockMvc.perform(post("/api/me/orders/1/payment").header("Authorization", "Bearer " + tokenFor(Role.STAFF)))
+                .andExpect(status().isForbidden());
     }
 }
