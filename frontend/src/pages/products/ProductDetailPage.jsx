@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
@@ -16,6 +16,8 @@ import "../../styles/products.css";
 import "../../styles/product-detail.css";
 
 const MAX_QUANTITY = 5;
+// shortcut: bảng size là ảnh thứ 14 của vest, nhận theo tên file; thêm trường sizeChart vào API khi nhiều sản phẩm có bảng size
+const isSizeChart = (m) => m.url.endsWith("/vest-nam-6-cuc-dang-om-14.webp");
 const POLICY_CODES = ["FREE_CANCEL_HOURS", "CANCEL_FEE_PERCENT", "DEPOSIT_REFUND_DAYS"];
 
 // Ngày trên URL do người dùng sửa được: sai dạng hoặc không có thật (31/02) thì bỏ
@@ -85,10 +87,9 @@ function ProductDetail({ slug }) {
       </nav>
 
       <div className="detail-layout">
-        <ProductGallery media={product.media} name={product.name} />
+        <ProductGallery media={product.media.filter((m) => !isSizeChart(m))} name={product.name} />
         <div className="detail-info">
           <h1>{product.name}</h1>
-          <p className="detail-muted"><b>{product.rentCount}</b> lượt thuê</p>
           <p className="detail-price">{formatVND(product.pricePerDay)}<small> / ngày</small></p>
           <div className="detail-row">
             <span className="detail-row__label">Tiền cọc</span>
@@ -105,7 +106,7 @@ function ProductDetail({ slug }) {
             </div>
           )}
           {product.variants.length > 0 ? (
-            <RentalForm product={product} path={path} />
+            <RentalForm product={product} path={path} sizeChart={product.media.find(isSizeChart)?.url} />
           ) : (
             <p className="detail-soldout">Tạm hết đồ</p>
           )}
@@ -125,7 +126,7 @@ function ProductDetail({ slug }) {
 }
 
 // Chọn size, màu, số lượng, ngày (nằm trên URL) → báo giá → thêm giỏ / thuê ngay
-function RentalForm({ product, path }) {
+function RentalForm({ product, path, sizeChart }) {
   const { variants } = product;
   const { user } = useAuth();
   const { refresh } = useCart();
@@ -249,6 +250,7 @@ function RentalForm({ product, path }) {
         variant={variant}
         quantity={quantity}
         maxQuantity={maxQuantity}
+        sizeChart={sizeChart}
         onSize={(value) => update({ size: value, color: null, qty: null })}
         onColor={(value) => update({ size, color: value, qty: null })}
         onQuantity={(value) => update({ qty: value })}
@@ -339,22 +341,44 @@ function Policies() {
   );
 }
 
+// Một hàng cuộn ngang, mũi tên ẩn ở hai đầu
 function SimilarProducts({ product }) {
   const [items, setItems] = useState([]);
+  const [edge, setEdge] = useState({ start: true, end: true });
+  const trackRef = useRef(null);
+
   useEffect(() => {
     let cancelled = false;
-    api.get(`/products/search${toQuery({ category: product.category.slug, limit: 5 })}`)
-      .then((data) => { if (!cancelled) setItems(data.items.filter((p) => p.id !== product.id).slice(0, 4)); })
+    api.get(`/products/search${toQuery({ category: product.category.slug, limit: 13 })}`)
+      .then((data) => { if (!cancelled) setItems(data.items.filter((p) => p.id !== product.id).slice(0, 12)); })
       .catch(console.warn);
     return () => { cancelled = true; };
   }, [product]);
+
+  const updateEdge = () => {
+    const t = trackRef.current;
+    setEdge({ start: t.scrollLeft <= 0, end: t.scrollLeft + t.clientWidth >= t.scrollWidth - 1 });
+  };
+  useEffect(() => {
+    if (items.length > 0) updateEdge();
+  }, [items]);
+
+  const scroll = (dir) => trackRef.current.scrollBy({ left: dir * trackRef.current.clientWidth, behavior: "smooth" });
 
   if (items.length === 0) return null;
   return (
     <section className="detail-section">
       <h2>Sản phẩm tương tự</h2>
-      <div className="grid-4 products-grid">
-        {items.map((p) => <ProductCard key={p.id} product={p} />)}
+      <div className="similar">
+        {!edge.start && (
+          <button type="button" className="similar__arrow" aria-label="Sản phẩm trước" onClick={() => scroll(-1)}>‹</button>
+        )}
+        <div className="products-grid similar__track" ref={trackRef} onScroll={updateEdge}>
+          {items.map((p) => <ProductCard key={p.id} product={p} />)}
+        </div>
+        {!edge.end && (
+          <button type="button" className="similar__arrow similar__arrow--next" aria-label="Sản phẩm sau" onClick={() => scroll(1)}>›</button>
+        )}
       </div>
     </section>
   );

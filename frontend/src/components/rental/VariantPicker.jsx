@@ -1,7 +1,10 @@
+import { useState } from "react";
+import Modal from "../Modal.jsx";
 import { SIZES } from "../../utils/catalog.js";
 
-// variants: [{ size, color, itemCount }] (API đã xếp thứ tự). variant: biến thể đang chọn hoặc null.
-export default function VariantPicker({ variants, size, variant, quantity, maxQuantity, onSize, onColor, onQuantity }) {
+// variants: [{ size, color, itemCount }] (API đã xếp thứ tự). variant: biến thể đang chọn hoặc null. sizeChart: URL ảnh bảng size, có thể không có.
+export default function VariantPicker({ variants, size, variant, quantity, maxQuantity, sizeChart, onSize, onColor, onQuantity }) {
+  const [chartOpen, setChartOpen] = useState(false);
   const sizes = SIZES.filter((s) => variants.some((v) => v.size === s.value));
   const ofSize = variants.filter((v) => v.size === size);
 
@@ -21,8 +24,14 @@ export default function VariantPicker({ variants, size, variant, quantity, maxQu
               {s.label}
             </button>
           ))}
+          {sizeChart && (
+            <button type="button" className="picker__chart" onClick={() => setChartOpen(true)}>Bảng size</button>
+          )}
         </div>
       </div>
+      <Modal open={chartOpen} title="Bảng size" onClose={() => setChartOpen(false)}>
+        <img className="size-chart" src={sizeChart} alt="Bảng size" />
+      </Modal>
 
       {ofSize.some((v) => v.color) && (
         <div className="detail-row detail-row--stack" role="group" aria-label="Màu">
