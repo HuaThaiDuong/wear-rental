@@ -73,6 +73,7 @@ export default function DashboardLayout() {
     else if (pathname === "/staff/products/new") crumbTitle = "Thêm sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/edit$/.test(pathname)) crumbTitle = "Sửa sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/media$/.test(pathname)) crumbTitle = "Ảnh & video";
+    else if (/^\/staff\/orders\/[^/]+$/.test(pathname)) crumbTitle = "Chi tiết đơn";
   }
 
   const initial = (user?.fullName?.trim()?.[0] || "U").toUpperCase();
