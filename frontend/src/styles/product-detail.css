@@ -173,11 +173,11 @@
 .calendar__day.is-selected span { border-color: var(--green-900); background: var(--green-900); color: #fff; }
 .calendar__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; }
 .calendar__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
-.calendar__legend i { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border: 1.5px solid var(--text); border-radius: 50%; font-size: 9px; font-style: normal; vertical-align: -3px; }
-.calendar__legend i.is-selected { border-color: var(--green-900); background: var(--green-900); }
-.calendar__legend i.is-free,
-.calendar__legend i.is-off { border-color: transparent; font-size: 12px; font-weight: 700; color: var(--text); }
-.calendar__legend i.is-off { font-weight: 400; color: #b0b0b0; text-decoration: line-through; }
+.calendar__legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border: 1.5px solid transparent; border-radius: 50%; vertical-align: -2px; }
+.calendar__legend i.is-selected { background: var(--green-900); }
+.calendar__legend i.is-free { border-color: #b0b0b0; background: var(--surface); }
+.calendar__legend i.is-off { background: #e3e3e3; }
+.calendar__actions { display: flex; align-items: center; gap: 20px; margin-left: auto; }
 .calendar__clear { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: underline; cursor: pointer; }
 
 /* ---------- Báo giá, nút ---------- */
@@ -215,6 +215,38 @@
 .detail-description { white-space: pre-line; font-size: 14px; line-height: 1.7; }
 .detail-policies { margin-bottom: 10px; padding-left: 18px; font-size: 14px; line-height: 1.8; }
 
+/* Ô chọn ngày kiểu Airbnb và hộp lịch nổi */
+.dates-field { position: relative; max-width: 420px; }
+.dates-field__box { display: grid; grid-template-columns: 1fr 1fr; width: 100%; padding: 0; border: 1px solid #b0b0b0; border-radius: 12px; background: var(--surface); text-align: left; font: inherit; color: inherit; }
+button.dates-field__box { cursor: pointer; }
+button.dates-field__box:hover:not(:disabled) { border-color: var(--text); }
+button.dates-field__box:disabled { color: var(--muted); background: #f7f7f7; cursor: not-allowed; }
+.dates-field__input { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; border-radius: 12px; font-size: 14px; }
+.dates-field__input + .dates-field__input { border-left: 1px solid #b0b0b0; border-radius: 0 12px 12px 0; }
+.dates-field__input small { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+.dates-field__input.is-active { box-shadow: 0 0 0 2px var(--text); border-left-color: transparent; z-index: 1; }
+.dates-field__input button { position: absolute; top: 50%; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; font-size: 18px; line-height: 1; transform: translateY(-50%); cursor: pointer; }
+.dates-field__input button:hover { background: #f2f2f2; }
+.dates-pop {
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  z-index: 20;
+  width: 720px;
+  max-width: calc(100vw - 32px);
+  padding: 24px 28px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.2);
+}
+/* Hai cột cố định: chữ dài thì xuống dòng trong cột trái, ô ngày không bị đẩy xuống */
+.dates-pop__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px 24px; margin-bottom: 20px; }
+.dates-pop__head h3 { font-size: 22px; font-weight: 600; }
+/* Chừa sẵn 2 dòng: gợi ý dài/ngắn khác nhau mà lịch bên dưới không nhảy */
+.dates-pop__head p { min-height: 40px; margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.dates-pop__head .dates-field__box { width: 320px; }
+.dates-pop__close { padding: 10px 22px; border: 0; border-radius: 10px; background: var(--green-900); font-size: 14px; font-weight: 600; color: #fff; cursor: pointer; }
+
 /* Sản phẩm tương tự: một hàng cuộn ngang, 4 thẻ (điện thoại 2 thẻ) */
 .similar { position: relative; }
 .similar__track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -250,6 +282,9 @@
 
 /* Cột hẹp: 2 tháng cạnh nhau thì ô ngày quá nhỏ */
 @media (max-width: 1000px) {
+  .dates-pop { width: 420px; }
+  .dates-pop__head { grid-template-columns: minmax(0, 1fr); }
+  .dates-pop__head .dates-field__box { width: 100%; }
   .detail-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; }
   .calendar__months { grid-template-columns: minmax(0, 1fr); }
   .calendar__month + .calendar__month { display: none; }
@@ -257,6 +292,8 @@
 
 /* Điện thoại: khối trắng tràn hai mép, thanh mua cố định ở đáy */
 @media (max-width: 767.98px) {
+  /* Điện thoại: lịch thành tấm phủ toàn màn hình, nằm trên thanh tổng tiền */
+  .dates-pop { position: fixed; inset: 0; z-index: 200; width: auto; max-width: none; overflow-y: auto; padding: 20px 16px; border-radius: 0; }
   .detail-page { padding: 0 0 24px; }
   .detail-breadcrumb { margin: 0; padding: 10px 14px; }
   .detail-layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; border-radius: 0; }

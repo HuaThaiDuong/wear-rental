@@ -10,10 +10,10 @@ const yearMonth = (n) => [Math.floor(n / 12), (n % 12) + 1];
 /**
  * Chọn ngày nhận – ngày trả. Không tự gọi API: days = [{ date, freeCount }] do trang đưa vào,
  * trang tải thêm khi onMonthChange(year, month) báo tháng đầu đang hiện (hiện 2 tháng, mobile 1 tháng).
- * Ngày chưa có trong days coi như chưa chọn được.
+ * Ngày chưa có trong days coi như chưa chọn được. children: nút thêm ở chân lịch (vd. "Đóng").
  */
 export default function DateRangePicker({
-  days, firstStartDate, lastStartDate, minDays, maxDays, quantity, start, end, onChange, onMonthChange,
+  days, firstStartDate, lastStartDate, minDays, maxDays, quantity, start, end, onChange, onMonthChange, children,
 }) {
   const [month, setMonth] = useState(() => monthOf(start ?? firstStartDate));
   const free = useMemo(() => new Map(days.map((d) => [d.date, d.freeCount])), [days]);
@@ -34,6 +34,9 @@ export default function DateRangePicker({
     }
     return true;
   };
+
+  // Đang chọn ngày trả: ngày quá maxDays tính từ ngày nhận thì mờ hẳn, không thành ngày nhận mới
+  const tooFar = (date) => start && !end && date > addDays(start, maxDays - 1);
 
   const pick = (date) => onChange(canEnd(date) ? { start, end: date } : { start: date, end: null });
 
@@ -57,7 +60,7 @@ export default function DateRangePicker({
                 className={`calendar__day${selected ? " is-selected" : ""}${inRange ? " is-between" : ""}${edge || ""}`}
                 aria-label={formatDate(date)}
                 aria-pressed={selected}
-                disabled={!canStart(date) && !canEnd(date)}
+                disabled={tooFar(date) || (!canStart(date) && !canEnd(date))}
                 onClick={() => pick(date)}
               >
                 <span>{Number(date.slice(8))}</span>
@@ -82,12 +85,15 @@ export default function DateRangePicker({
       <div className="calendar__foot">
         <div className="calendar__legend">
           <span><i className="is-selected" />Đang chọn</span>
-          <span><i className="is-free">7</i>Còn trống</span>
-          <span><i className="is-off">7</i>Không thuê được</span>
+          <span><i className="is-free" />Còn trống</span>
+          <span><i className="is-off" />Không thuê được</span>
         </div>
-        {start && (
-          <button type="button" className="calendar__clear" onClick={() => onChange({ start: null, end: null })}>Xóa ngày</button>
-        )}
+        <div className="calendar__actions">
+          {start && (
+            <button type="button" className="calendar__clear" onClick={() => onChange({ start: null, end: null })}>Xóa ngày</button>
+          )}
+          {children}
+        </div>
       </div>
     </div>
   );
