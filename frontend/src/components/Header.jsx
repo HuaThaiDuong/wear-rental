@@ -152,6 +152,16 @@ export default function Header() {
                     >
                       Đổi mật khẩu
                     </Link>
+                    {user.role === "CUSTOMER" && (
+                      <Link
+                        className="user-menu__item"
+                        role="menuitem"
+                        to="/account/rentals"
+                        onClick={() => setOpen(false)}
+                      >
+                        Đơn thuê của tôi
+                      </Link>
+                    )}
                     {canManage && (
                       <Link
                         className="user-menu__item"
