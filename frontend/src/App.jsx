@@ -11,6 +11,7 @@ import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
 import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
 import StaffOrderDetailPage from "./pages/staff/StaffOrderDetailPage.jsx";
+import StaffInventoryPage from "./pages/staff/StaffInventoryPage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -82,6 +83,7 @@ export default function App() {
               <Route path="products/new" element={<StaffProductFormPage />} />
               <Route path="products/:id/edit" element={<StaffProductFormPage />} />
               <Route path="products/:id/media" element={<StaffProductMediaPage />} />
+              <Route path="inventory" element={<StaffInventoryPage />} />
               <Route path="orders/:id" element={<StaffOrderDetailPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

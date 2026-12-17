@@ -1,0 +1,139 @@
+.staff-inventory__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.staff-inventory__search {
+  display: flex;
+  flex: 1 1 300px;
+  max-width: 520px;
+  gap: 8px;
+}
+
+.dash .staff-inventory__toolbar > select.inp {
+  width: auto;
+  min-width: 150px;
+}
+
+.staff-inventory__card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.staff-inventory__scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.staff-inventory__scroll table {
+  min-width: 920px;
+}
+
+.staff-inventory__code {
+  white-space: nowrap;
+}
+
+.staff-inventory__product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 210px;
+}
+
+.staff-inventory__product img,
+.staff-inventory__thumb-empty {
+  width: 42px;
+  height: 50px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--soft);
+}
+
+.staff-inventory__thumb-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.staff-inventory__product a,
+.staff-inventory__booking a {
+  color: var(--b700);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.staff-inventory__product a:hover,
+.staff-inventory__booking a:hover {
+  text-decoration: underline;
+}
+
+.staff-inventory__status {
+  width: 145px;
+  height: 34px;
+  padding: 4px 8px;
+}
+
+.staff-inventory__row-error {
+  display: block;
+  width: 175px;
+  margin-top: 5px;
+}
+
+.staff-inventory__booking {
+  display: grid;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.staff-inventory__booking > span,
+.staff-inventory__booking small {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.staff-inventory__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.staff-inventory__footer .pager {
+  margin: 12px 0;
+}
+
+.staff-inventory .state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.staff-inventory .state p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .staff-inventory__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .dash .staff-inventory__toolbar > select.inp {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .staff-inventory__footer {
+    justify-content: center;
+  }
+}
