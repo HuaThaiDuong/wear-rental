@@ -1,0 +1,168 @@
+/* Style dùng chung cho trang đơn thuê của nhân viên (/staff/orders, /staff/orders/:id, Tổng quan). Tiền tố .dash .so-* */
+
+.dash .so-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash .so-back {
+  align-self: flex-start;
+  color: var(--b500, #1d4f91);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash .so-back:hover {
+  text-decoration: underline;
+}
+
+.dash .so-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dash .so-head__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash .so-head__title h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.dash .so-head__sub {
+  margin: 4px 0 0;
+  color: var(--ink-2, #667085);
+  font-size: 13px;
+}
+
+.dash .so-head__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash .so-banner {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.dash .so-banner p {
+  margin: 0;
+}
+
+.dash .so-banner--warning {
+  background: #fdf6dc;
+  border: 1px solid #ead48b;
+  color: #5f4700;
+}
+
+.dash .so-banner--neutral {
+  background: #f2f3f0;
+  border: 1px solid var(--line, #e4e7ec);
+  color: var(--ink, #1d211c);
+}
+
+.dash .so-banner--danger {
+  background: #fdf2f2;
+  border: 1px solid #e6b8b6;
+  color: #7f1d1d;
+}
+
+.dash .so-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dash .so-info-list {
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.dash .so-info-list p {
+  margin: 0;
+}
+
+.dash .so-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dash .so-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dash .so-thumb {
+  width: 40px;
+  height: 50px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #eceee9;
+}
+
+.dash .so-thumb--empty {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: var(--ink-2, #667085);
+}
+
+.dash .so-money {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e4e7ec);
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+  margin-left: auto;
+  font-size: 13.5px;
+}
+
+.dash .so-money__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash .so-money__row--total {
+  padding-top: 6px;
+  border-top: 1px solid var(--line, #e4e7ec);
+  font-weight: 700;
+  font-size: 14.5px;
+}
+
+.dash .so-row-click {
+  cursor: pointer;
+}
+
+.dash .so-row-click:hover td {
+  background: #f8faf8;
+}
+
+.dash .so-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .dash .so-grid {
+    grid-template-columns: 1fr;
+  }
+}
