@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -239,5 +240,63 @@ class MarkPaidTest {
     void cancelPendingOrder_rentCountUnchanged() {
         service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true);
         assertThat(vest.getRentCount()).isEqualTo(7);
+    }
+
+    private Payment vnpayPaidLate() {
+        Payment p = cash(4_800_000L);
+        p.setMethod(PaymentMethod.VNPAY);
+        service.markPaid(123L, p, false);
+        assertThat(p.getStatus()).isEqualTo(PaymentStatus.PAID);
+        ArgumentCaptor<Payment> saved = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository, times(2)).save(saved.capture());
+        Payment refund = saved.getAllValues().get(1);
+        assertThat(refund.getOrder()).isSameAs(order);
+        assertThat(refund.getType()).isEqualTo(PaymentType.REFUND);
+        assertThat(refund.getMethod()).isEqualTo(PaymentMethod.BANK_TRANSFER);
+        assertThat(refund.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(refund.getAmount()).isEqualTo(4_800_000L);
+        assertThat(refund.getCreatedAt()).isEqualTo(NOW);
+        assertThat(vest.getRentCount()).isEqualTo(7);
+        return refund;
+    }
+
+    @Test
+    void confirmedOrder_vnpayPaysAgain_overpaid_refundPending() {
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+
+        assertThat(vnpayPaidLate().getNote()).isEqualTo("Khách thanh toán VNPay khi đơn đã xác nhận");
+        assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void cancelledOrder_vnpayPaysLate_overpaid_refundPending_orderStaysCancelled() {
+        order.setStatus(RentalOrderStatus.CANCELLED);
+        order.getItems().forEach(i -> i.setActive(false));
+
+        assertThat(vnpayPaidLate().getNote()).isEqualTo("Khách thanh toán VNPay khi đơn đã hủy");
+        assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(order.getItems()).allSatisfy(i -> assertThat(i.getActive()).isFalse());
+    }
+
+    @Test
+    void customerCancelsPendingOrder_pendingVnPayLinkCancelled() {
+        order.setUserId(3L);
+        order.setHoldExpiresAt(NOW.plusSeconds(600));
+        Payment link = cash(4_800_000L);
+        link.setMethod(PaymentMethod.VNPAY);
+        given(paymentRepository.findByOrderIdAndStatus(123L, PaymentStatus.PENDING)).willReturn(List.of(link));
+
+        service.cancelMine(3L, 123L, null);
+
+        assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(link.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelConfirmedOrder_doesNotTouchPayments() {
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true);
+        verify(paymentRepository, never()).findByOrderIdAndStatus(any(), any());
     }
 }

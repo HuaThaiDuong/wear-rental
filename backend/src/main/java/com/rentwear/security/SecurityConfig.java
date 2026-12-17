@@ -79,8 +79,9 @@ public class SecurityConfig {
                                 "/api/occasions/**", "/api/policies/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
-                        // PayOS gọi, không có token; controller tự kiểm chữ ký
-                        .requestMatchers(HttpMethod.POST, "/api/payments/payos/webhook").permitAll()
+                        // VNPay gọi IPN và đưa khách về return, không có token; PaymentService tự kiểm chữ ký
+                        .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn",
+                                "/api/payments/vnpay/return").permitAll()
                         // Giỏ, đặt thuê, đơn của tôi chỉ cho khách; phải đứng trước luật /api/me/**
                         .requestMatchers("/api/me/cart", "/api/me/cart/**",
                                 "/api/me/orders", "/api/me/orders/**").hasRole("CUSTOMER")

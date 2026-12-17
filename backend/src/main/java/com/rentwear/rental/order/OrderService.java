@@ -233,15 +233,22 @@ public class OrderService {
         if (status == RentalOrderStatus.CONFIRMED) {
             addRentCount(order, -1);
         }
+        if (status == RentalOrderStatus.PENDING_PAYMENT) {
+            // Link VNPay đang chờ của đơn bỏ đi (không gọi VNPay). Khách lỡ trả sau đó thì markPaid ghi trả thừa
+            paymentRepository.findByOrderIdAndStatus(order.getId(), PaymentStatus.PENDING)
+                    .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
+        }
         close(order, by, reason, fee, refund, now);
     }
 
     /**
-     * Ghi nhận một khoản thu (nhân viên 9.3, PayOS 8.2/8.3). Khóa đơn; payment đã PAID thì không làm gì.
-     * Gọi lặp (webhook gửi lại) an toàn: trạng thái đơn xét sau khi khóa nên đơn chỉ chuyển trạng thái một lần.
+     * Ghi nhận một khoản thu (nhân viên 9.3, VNPay 8.3/8.4). Khóa đơn; payment đã PAID thì không làm gì.
+     * Gọi lặp (IPN gửi lại) an toàn: trạng thái đơn xét sau khi khóa nên đơn chỉ chuyển trạng thái một lần.
      * Đơn PENDING_PAYMENT → CONFIRMED. Đơn EXPIRED: mọi bộ còn trống (isItemFree, bỏ qua chính đơn này) thì bật lại
-     * lịch rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược lại (PayOS) đơn
-     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Trạng thái khác: chỉ ghi payment, đơn giữ nguyên.
+     * lịch rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược lại (VNPay) đơn
+     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Trạng thái khác (đơn đã được nhân viên thu tiền, đã hủy...):
+     * payment vẫn PAID, đơn giữ nguyên, thêm REFUND PENDING bằng số vừa thu (trả thừa, Iter3 hoàn).
+     * Nhân viên (9.3) không vào nhánh này vì confirmPayment chặn trạng thái trước khi gọi.
      */
     @Transactional
     public RentalOrder markPaid(Long orderId, Payment payment, boolean failIfTaken) {
@@ -266,6 +273,7 @@ public class OrderService {
             return order;
         }
         if (status != RentalOrderStatus.PENDING_PAYMENT && status != RentalOrderStatus.EXPIRED) {
+            addRefund(order, payment.getAmount(), "Khách thanh toán VNPay khi đơn đã " + doneLabel(status), now);
             return order;
         }
         order.getItems().forEach(i -> i.setActive(true));
@@ -277,7 +285,7 @@ public class OrderService {
         try {
             orderRepository.flush();
         } catch (DataAccessException e) {
-            // Có người giữ bộ đồ ngay sau isItemFree. Transaction đã hỏng: chỉ ném lỗi (PayOS sẽ gửi lại webhook)
+            // Có người giữ bộ đồ ngay sau isItemFree. Transaction đã hỏng: chỉ ném lỗi (VNPay sẽ gọi lại IPN)
             if (causedBy(e, OVERLAP_CONSTRAINT)) {
                 throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE", "Đồ của đơn này đã có người khác đặt");
             }
@@ -306,15 +314,33 @@ public class OrderService {
         order.setUpdatedAt(now);
         order.getItems().forEach(i -> i.setActive(false));
         if (refund > 0) {
-            Payment p = new Payment();
-            p.setOrder(order);
-            p.setType(PaymentType.REFUND);
-            p.setMethod(PaymentMethod.BANK_TRANSFER);
-            p.setStatus(PaymentStatus.PENDING);
-            p.setAmount(refund);
-            p.setCreatedAt(now);
-            paymentRepository.save(p);
+            addRefund(order, refund, null, now);
         }
+    }
+
+    /** Dòng REFUND BANK_TRANSFER PENDING, Iter3 (Payment List) chuyển tiền. */
+    private void addRefund(RentalOrder order, long amount, String note, Instant now) {
+        Payment p = new Payment();
+        p.setOrder(order);
+        p.setType(PaymentType.REFUND);
+        p.setMethod(PaymentMethod.BANK_TRANSFER);
+        p.setStatus(PaymentStatus.PENDING);
+        p.setAmount(amount);
+        p.setNote(note);
+        p.setCreatedAt(now);
+        paymentRepository.save(p);
+    }
+
+    /** "Khách thanh toán VNPay khi đơn đã ..." */
+    private static String doneLabel(RentalOrderStatus status) {
+        return switch (status) {
+            case CONFIRMED -> "xác nhận";
+            case CANCELLED -> "hủy";
+            case PICKED_UP -> "giao đồ";
+            case RETURNED -> "trả đồ";
+            case COMPLETED -> "hoàn tất";
+            default -> status.name();
+        };
     }
 
     /** Đơn hết hạn/đã hủy → đưa các món về giỏ theo luật POST /api/me/cart; món lỗi thì bỏ qua. */
