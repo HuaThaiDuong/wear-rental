@@ -9,7 +9,7 @@ import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
 import ProductGallery from "../../components/rental/ProductGallery.jsx";
 import VariantPicker from "../../components/rental/VariantPicker.jsx";
 import { formatPolicyValue } from "../../utils/catalog.js";
-import { addDays, formatDateShort, monthGrid, todayVN } from "../../utils/dates.js";
+import { addDays, formatDate, formatDateShort, monthGrid, rentalDays, todayVN } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/products.css";
@@ -23,20 +23,10 @@ const POLICY_CODES = ["FREE_CANCEL_HOURS", "CANCEL_FEE_PERCENT", "DEPOSIT_REFUND
 // Ngày trên URL do người dùng sửa được: sai dạng hoặc không có thật (31/02) thì bỏ
 const readDate = (s) => (/^[1-9]\d{3}-\d{2}-\d{2}$/.test(s ?? "") && addDays(s, 0) === s ? s : null);
 
-// shortcut: chỉ sản phẩm này có trang mới, bỏ điều kiện trong ProductDetailPage khi mở cho mọi sản phẩm
-const READY_SLUG = "vest-nam-6-cuc-dang-om";
-
 // key: đổi sản phẩm thì dựng lại trang từ đầu
 export default function ProductDetailPage() {
   const { slug } = useParams();
-  if (slug === READY_SLUG) return <ProductDetail key={slug} slug={slug} />;
-  return (
-    <main className="container flow-page">
-      <Link className="flow-link" to="/products">← Quay lại danh sách</Link>
-      <h1>{slug}</h1>
-      <p>Trang chi tiết sản phẩm đang được làm (Iter2)</p>
-    </main>
-  );
+  return <ProductDetail key={slug} slug={slug} />;
 }
 
 function ProductDetail({ slug }) {
@@ -134,12 +124,13 @@ function RentalForm({ product, path, sizeChart }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
 
-  // Chỉ có một lựa chọn thì chọn sẵn
+  // Chỉ có một size thì chọn sẵn. Màu thì khách luôn phải tự bấm (trừ biến thể không có màu)
   const sizes = new Set(variants.map((v) => v.size));
   const size = sizes.has(params.get("size")) ? params.get("size") : sizes.size === 1 ? variants[0].size : null;
   const ofSize = variants.filter((v) => v.size === size);
-  const variant = ofSize.length === 1 ? ofSize[0] : ofSize.find((v) => (v.color ?? "") === (params.get("color") ?? "")) ?? null;
-  const maxQuantity = variant ? Math.min(MAX_QUANTITY, variant.itemCount) : 1;
+  const variant = ofSize.find((v) => (v.color ?? "") === (params.get("color") ?? "")) ?? null;
+  // Chưa chọn biến thể vẫn cho chọn số lượng, chọn xong thì tự giới hạn theo số bộ của biến thể
+  const maxQuantity = variant ? Math.min(MAX_QUANTITY, variant.itemCount) : MAX_QUANTITY;
   const quantity = Math.min(Math.max(parseInt(params.get("qty"), 10) || 1, 1), maxQuantity);
   const start = readDate(params.get("start"));
   const urlEnd = readDate(params.get("end"));
@@ -251,8 +242,8 @@ function RentalForm({ product, path, sizeChart }) {
         quantity={quantity}
         maxQuantity={maxQuantity}
         sizeChart={sizeChart}
-        onSize={(value) => update({ size: value, color: null, qty: null })}
-        onColor={(value) => update({ size, color: value, qty: null })}
+        onSize={(value) => update({ size: value, color: null })}
+        onColor={(value) => update({ size, color: value })}
         onQuantity={(value) => update({ qty: value })}
       />
 
@@ -262,10 +253,10 @@ function RentalForm({ product, path, sizeChart }) {
           <button type="button" onClick={() => setCalendarReload((k) => k + 1)}>Thử lại</button>
         </p>
       )}
-      {variant && calendar?.variantQuery === variantQuery && (
-        <div className="detail-row detail-row--stack">
-          <span className="detail-row__label">Ngày thuê</span>
-          <DateRangePicker
+      <div className="detail-row detail-row--stack">
+        <span className="detail-row__label">Ngày thuê</span>
+        {variant && calendar?.variantQuery === variantQuery ? (
+          <RentalDatesField
             days={calendar.days}
             firstStartDate={calendar.firstStartDate}
             lastStartDate={calendar.lastStartDate}
@@ -277,8 +268,10 @@ function RentalForm({ product, path, sizeChart }) {
             onChange={update}
             onMonthChange={onMonthChange}
           />
-        </div>
-      )}
+        ) : (
+          <RentalDatesField start={start} end={end} disabled />
+        )}
+      </div>
 
       <div aria-live="polite">
         {hint && <p className="detail-muted">{hint}</p>}
@@ -315,6 +308,77 @@ function RentalForm({ product, path, sizeChart }) {
         <button type="button" className="detail-btn detail-btn--primary" disabled={disabled} onClick={() => rent(true)}>Thuê ngay</button>
       </div>
     </>
+  );
+}
+
+// Ô "Ngày nhận | Ngày trả" kiểu Airbnb: bấm vào mở lịch trong hộp nổi, chọn xong ngày trả thì tự đóng.
+// Nhận đúng props của DateRangePicker. disabled: chưa có lịch (chưa chọn size/màu) thì chỉ hiện ô mờ.
+function RentalDatesField({ start, end, onChange, disabled, ...calendar }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => {
+      if (!boxRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current.focus();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const pick = (next) => {
+    onChange(next);
+    if (next.end) setOpen(false);
+  };
+  const days = start && end ? rentalDays(start, end) : 0;
+  const pickingEnd = start && !end;
+  const value = (date) => (date ? formatDate(date) : "Thêm ngày");
+
+  return (
+    <div className="dates-field" ref={boxRef}>
+      <button type="button" className="dates-field__box" ref={triggerRef} aria-expanded={open} disabled={disabled} onClick={() => setOpen(true)}>
+        <span className="dates-field__input"><small>Ngày nhận</small>{value(start)}</span>
+        <span className="dates-field__input"><small>Ngày trả</small>{value(end)}</span>
+      </button>
+
+      {open && (
+        <div className="dates-pop" role="dialog" aria-label="Chọn ngày thuê">
+          <div className="dates-pop__head">
+            <div>
+              <h3>{days ? `${days} ngày` : pickingEnd ? "Chọn ngày trả đồ" : "Chọn ngày nhận đồ"}</h3>
+              <p>
+                {days ? `${formatDate(start)} – ${formatDate(end)}`
+                  : pickingEnd ? `Trả muộn nhất ${formatDateShort(addDays(start, calendar.maxDays - 1))} · bấm lại ngày nhận nếu chỉ thuê 1 ngày`
+                  : `Thuê từ ${calendar.minDays} đến ${calendar.maxDays} ngày`}
+              </p>
+            </div>
+            <div className="dates-field__box">
+              <div className={`dates-field__input${pickingEnd ? "" : " is-active"}`}>
+                <small>Ngày nhận</small>{value(start)}
+                {start && <button type="button" aria-label="Xóa ngày nhận" onClick={() => onChange({ start: null, end: null })}>×</button>}
+              </div>
+              <div className={`dates-field__input${pickingEnd ? " is-active" : ""}`}>
+                <small>Ngày trả</small>{value(end)}
+                {end && <button type="button" aria-label="Xóa ngày trả" onClick={() => onChange({ start, end: null })}>×</button>}
+              </div>
+            </div>
+          </div>
+          <DateRangePicker {...calendar} start={start} end={end} onChange={pick}>
+            <button type="button" className="dates-pop__close" onClick={() => setOpen(false)}>Đóng</button>
+          </DateRangePicker>
+        </div>
+      )}
+    </div>
   );
 }
 

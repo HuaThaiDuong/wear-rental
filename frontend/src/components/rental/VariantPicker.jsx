@@ -52,23 +52,21 @@ export default function VariantPicker({ variants, size, variant, quantity, maxQu
         </div>
       )}
 
-      {variant && (
-        <div className="detail-row" role="group" aria-label="Số lượng">
-          <span className="detail-row__label">Số lượng</span>
-          <div className="picker__options">
-            <div className="picker__stepper">
-              <button type="button" aria-label="Giảm" disabled={quantity <= 1} onClick={() => onQuantity(quantity - 1)}>
-                −
-              </button>
-              <span className="picker__qty" aria-live="polite">{quantity}</span>
-              <button type="button" aria-label="Tăng" disabled={quantity >= maxQuantity} onClick={() => onQuantity(quantity + 1)}>
-                +
-              </button>
-            </div>
-            <small className="detail-muted">Tối đa {maxQuantity} bộ</small>
+      <div className="detail-row" role="group" aria-label="Số lượng">
+        <span className="detail-row__label">Số lượng</span>
+        <div className="picker__options">
+          <div className="picker__stepper">
+            <button type="button" aria-label="Giảm" disabled={quantity <= 1} onClick={() => onQuantity(quantity - 1)}>
+              −
+            </button>
+            <span className="picker__qty" aria-live="polite">{quantity}</span>
+            <button type="button" aria-label="Tăng" disabled={quantity >= maxQuantity} onClick={() => onQuantity(quantity + 1)}>
+              +
+            </button>
           </div>
+          {variant && <small className="detail-muted">Tối đa {maxQuantity} bộ</small>}
         </div>
-      )}
+      </div>
     </>
   );
 }
