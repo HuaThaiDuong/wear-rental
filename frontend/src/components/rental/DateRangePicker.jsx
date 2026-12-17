@@ -41,24 +41,26 @@ export default function DateRangePicker({
     const [y, m] = yearMonth(n);
     return (
       <div className="calendar__month" key={n}>
-        <h3>Tháng {m}/{y}</h3>
+        <h3>Tháng {m} năm {y}</h3>
         <div className="calendar__grid">
           {WEEKDAYS.map((w) => <span className="calendar__weekday" key={w}>{w}</span>)}
           {monthGrid(y, m).flat().map((date, i) => {
             if (!date) return <span key={i} />;
             const selected = date === start || date === end;
             const inRange = start && end && date > start && date < end;
+            // Dải nền nối ngày nhận với ngày trả: nửa phải ở ngày nhận, nửa trái ở ngày trả
+            const edge = start && end && start !== end && (date === start ? " is-start" : date === end ? " is-end" : "");
             return (
               <button
                 type="button"
                 key={date}
-                className={`calendar__day${selected ? " is-selected" : ""}${inRange ? " is-between" : ""}`}
+                className={`calendar__day${selected ? " is-selected" : ""}${inRange ? " is-between" : ""}${edge || ""}`}
                 aria-label={formatDate(date)}
                 aria-pressed={selected}
                 disabled={!canStart(date) && !canEnd(date)}
                 onClick={() => pick(date)}
               >
-                {Number(date.slice(8))}
+                <span>{Number(date.slice(8))}</span>
               </button>
             );
           })}
@@ -77,10 +79,15 @@ export default function DateRangePicker({
         {renderMonth(month)}
         {renderMonth(month + 1)}
       </div>
-      <div className="calendar__legend">
-        <span><i className="is-selected" />Đang chọn</span>
-        <span><i />Còn trống</span>
-        <span><i className="is-off" />Không thuê được</span>
+      <div className="calendar__foot">
+        <div className="calendar__legend">
+          <span><i className="is-selected" />Đang chọn</span>
+          <span><i className="is-free">7</i>Còn trống</span>
+          <span><i className="is-off">7</i>Không thuê được</span>
+        </div>
+        {start && (
+          <button type="button" className="calendar__clear" onClick={() => onChange({ start: null, end: null })}>Xóa ngày</button>
+        )}
       </div>
     </div>
   );
