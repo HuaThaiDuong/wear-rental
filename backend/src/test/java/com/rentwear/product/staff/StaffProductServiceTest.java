@@ -10,21 +10,29 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.jpa.domain.Specification;
 
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
+import com.rentwear.config.TimeConfig;
+import com.rentwear.inventory.InventoryItemRepository;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
 import com.rentwear.product.ProductItem;
 import com.rentwear.product.ProductItemRepository;
 import com.rentwear.product.ProductItemStatus;
+import com.rentwear.product.ProductMedia;
 import com.rentwear.product.ProductMediaRepository;
 import com.rentwear.product.ProductRepository;
 import com.rentwear.product.ProductSize;
@@ -32,6 +40,9 @@ import com.rentwear.product.ProductStatus;
 import com.rentwear.product.staff.dto.CreateItemsRequest;
 import com.rentwear.product.staff.dto.ItemDto;
 import com.rentwear.product.staff.dto.ProductRequest;
+import com.rentwear.rental.OrderExpiryService;
+import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.RentalOrderItem;
 
 @SuppressWarnings("unchecked")
 class StaffProductServiceTest {
@@ -40,8 +51,11 @@ class StaffProductServiceTest {
     private final ProductMediaRepository mediaRepository = mock();
     private final CategoryRepository categoryRepository = mock();
     private final OccasionRepository occasionRepository = mock();
+    private final InventoryItemRepository inventoryItemRepository = mock();
     private final StaffProductService service = new StaffProductService(
-            productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository);
+            productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository,
+            new MediaUrls("http://localhost:8080"), inventoryItemRepository, mock(OrderExpiryService.class),
+            Clock.fixed(Instant.parse("2026-12-16T03:00:00Z"), TimeConfig.VIETNAM));
 
     private static ProductRequest request(String slug, long price, List<Long> occasionIds) {
         return new ProductRequest("Áo dài lụa xanh ngọc", slug, null, 3L, price, 600_000L, "HIDDEN",
@@ -125,6 +139,22 @@ class StaffProductServiceTest {
     }
 
     @Test
+    void create_ownImageUrl_storedRelative_returnedFull() {
+        categoryAndOccasionsExist();
+        var req = new ProductRequest("Áo dài lụa xanh ngọc", "ao-dai-moi", null, 3L, 180_000L, 600_000L, "HIDDEN",
+                List.of(), List.of("http://localhost:8080/images/products/a.webp", "https://img.test/b.jpg"));
+
+        var detail = service.create(req);
+
+        ArgumentCaptor<List<ProductMedia>> saved = ArgumentCaptor.forClass(List.class);
+        verify(mediaRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(ProductMedia::getUrl)
+                .containsExactly("/images/products/a.webp", "https://img.test/b.jpg");
+        assertThat(detail.imageUrls())
+                .containsExactly("http://localhost:8080/images/products/a.webp", "https://img.test/b.jpg");
+    }
+
+    @Test
     void update_blankSlug_keepsOld() {
         categoryAndOccasionsExist();
         given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "slug-cu")));
@@ -134,6 +164,17 @@ class StaffProductServiceTest {
         assertThat(detail.slug()).isEqualTo("slug-cu");
         verify(productRepository, never()).exists(any(Specification.class));
         verify(mediaRepository).flush();
+    }
+
+    @Test
+    void update_withoutImageUrls_keepsImages() {
+        categoryAndOccasionsExist();
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "slug-cu")));
+
+        service.update(51L, new ProductRequest("Áo dài", null, null, 3L, 180_000L, 600_000L, "HIDDEN", List.of(), null));
+
+        verify(mediaRepository, never()).deleteByProductIdAndType(any(), any());
+        verify(mediaRepository, never()).saveAll(any());
     }
 
     @Test
@@ -184,6 +225,36 @@ class StaffProductServiceTest {
     void retiredBackToAvailable_isAllowed() {
         given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.RETIRED)));
         assertThat(service.changeItemStatus(51L, 31L, "AVAILABLE").status()).isEqualTo(ProductItemStatus.AVAILABLE);
+    }
+
+    @Test
+    void bookedItem_toRepairOrRetired_isItemBooked_otherStatusAllowed() {
+        ProductItem item = item(ProductItemStatus.AVAILABLE);
+        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item));
+        RentalOrder order = new RentalOrder();
+        order.setId(123L);
+        RentalOrderItem booking = new RentalOrderItem();
+        booking.setOrder(order);
+        booking.setStartDate(LocalDate.parse("2026-12-20"));
+        given(inventoryItemRepository.findUpcoming(List.of(31L), LocalDate.parse("2026-12-16")))
+                .willReturn(List.of(booking));
+
+        for (String status : List.of("REPAIR", "RETIRED")) {
+            assertThatThrownBy(() -> service.changeItemStatus(51L, 31L, status))
+                    .hasFieldOrPropertyWithValue("code", "ITEM_BOOKED")
+                    .hasMessage("Bộ đồ đã có đơn RW000123 từ 20/12, xử lý đơn đó trước");
+        }
+        assertThat(item.getStatus()).isEqualTo(ProductItemStatus.AVAILABLE);
+        verify(itemRepository, never()).save(any());
+
+        assertThat(service.changeItemStatus(51L, 31L, "CLEANING").status()).isEqualTo(ProductItemStatus.CLEANING);
+        verify(itemRepository).save(item);
+    }
+
+    @Test
+    void itemWithoutUpcomingBooking_canBeRetired() { // lịch đã qua: findUpcoming trả rỗng
+        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.AVAILABLE)));
+        assertThat(service.changeItemStatus(51L, 31L, "RETIRED").status()).isEqualTo(ProductItemStatus.RETIRED);
     }
 
     @Test

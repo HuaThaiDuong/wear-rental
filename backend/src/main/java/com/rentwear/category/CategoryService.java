@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.common.MediaUrls;
+
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -16,11 +18,12 @@ import lombok.RequiredArgsConstructor;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final MediaUrls mediaUrls;
 
     @Transactional(readOnly = true)
     public List<CategoryDto> getAll() {
         return categoryRepository.findAllByOrderBySortOrderAsc().stream()
-                .map(CategoryDto::from)
+                .map(c -> CategoryDto.from(c, mediaUrls))
                 .toList();
     }
 }

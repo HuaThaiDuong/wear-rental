@@ -27,6 +27,9 @@ class ProductControllerTest {
     @MockitoBean
     private ProductService productService;
 
+    @MockitoBean
+    private ProductDetailService productDetailService;
+
     private static final ProductCardDto VEST = new ProductCardDto(2L, "vest-nam-xanh-navy", "Vest nam xanh navy",
             "M–XL", 800000L, 180000L, "Thuê theo ngày", 0, 3, "Còn 3 bộ", null);
 

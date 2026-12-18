@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
 import { validateConfirm, validateNewPassword, validateRequiredPassword } from "../../utils/validators.js";
 import "../../styles/forms.css";
 
@@ -33,14 +34,13 @@ export default function ChangePasswordPage() {
   const [dirty, setDirty] = useState({});
   const [touched, setTouched] = useState({});
   const [alert, setAlert] = useState("");
-  const [info, setInfo] = useState("");
+  const { logout } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (name, value) => {
     const nextValues = { ...values, [name]: value };
     setValues(nextValues);
     setAlert("");
-    setInfo("");
     setDirty((previous) => ({ ...previous, [name]: true }));
 
     if (dirty[name] || touched[name]) {
@@ -67,7 +67,6 @@ export default function ChangePasswordPage() {
     event.preventDefault();
     if (isSubmitting) return;
     setAlert("");
-    setInfo("");
 
     const nextErrors = {
       currentPassword: validateField("currentPassword", values),
@@ -84,11 +83,7 @@ export default function ChangePasswordPage() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
-      setValues(INITIAL_VALUES);
-      setErrors({});
-      setDirty({});
-      setTouched({});
-      setInfo("Đã đổi mật khẩu");
+      logout("/login?reason=password-changed");
     } catch (error) {
       if (error?.code === "WRONG_PASSWORD") {
         setErrors((previous) => ({ ...previous, currentPassword: error.message }));
@@ -110,7 +105,6 @@ export default function ChangePasswordPage() {
         <p>Nhập mật khẩu hiện tại và tạo mật khẩu mới cho tài khoản.</p>
 
         {alert && <div className="form-alert" role="alert">{alert}</div>}
-        {info && <div className="form-info" role="status">{info}</div>}
 
           <label htmlFor="current-password">Mật khẩu hiện tại</label>
           <input

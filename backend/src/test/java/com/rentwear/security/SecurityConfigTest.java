@@ -1,6 +1,8 @@
 package com.rentwear.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,8 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 
 import com.rentwear.user.Role;
 import com.rentwear.user.User;
@@ -85,5 +89,56 @@ class SecurityConfigTest {
         call("/api/admin/ping", token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OK"));
+    }
+
+    // Chưa có controller giỏ/đơn trong test này: qua được tầng bảo mật thì ra 404, không phải 401/403
+    private static ResultMatcher passedSecurity() {
+        return result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403);
+    }
+
+    @Test
+    void customer_passesCartAndOrdersRules() throws Exception {
+        String token = tokenFor(Role.CUSTOMER);
+        for (String path : new String[] {"/api/me/cart", "/api/me/cart/7", "/api/me/orders", "/api/me/orders/1"}) {
+            call(path, token).andExpect(passedSecurity());
+        }
+    }
+
+    @Test
+    void staffAndAdmin_cartAndOrders_return403() throws Exception {
+        for (Role role : new Role[] {Role.STAFF, Role.ADMIN}) {
+            String token = tokenFor(role);
+            for (String path : new String[] {"/api/me/cart", "/api/me/orders/1"}) {
+                call(path, token)
+                        .andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+            }
+        }
+    }
+
+    @Test
+    void staff_canStillReachOwnProfileRules() throws Exception {
+        // Luật giỏ/đơn đứng trước /api/me/** nhưng không chặn /api/me/password của nhân viên
+        call("/api/me/password", tokenFor(Role.STAFF)).andExpect(passedSecurity());
+    }
+
+    @Test
+    void vnpayIpnAndReturn_withoutToken_notRejected() throws Exception {
+        mockMvc.perform(get("/api/payments/vnpay/ipn?vnp_TxnRef=1")).andExpect(passedSecurity());
+        mockMvc.perform(get("/api/payments/vnpay/return?vnp_TxnRef=1")).andExpect(passedSecurity());
+    }
+
+    @Test
+    void oldPayosWebhook_withoutToken_401() throws Exception {
+        mockMvc.perform(post("/api/payments/payos/webhook").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void customer_passesPaymentRules_staff403() throws Exception {
+        mockMvc.perform(post("/api/me/orders/1/payment").header("Authorization", "Bearer " + tokenFor(Role.CUSTOMER)))
+                .andExpect(passedSecurity());
+        mockMvc.perform(post("/api/me/orders/1/payment").header("Authorization", "Bearer " + tokenFor(Role.STAFF)))
+                .andExpect(status().isForbidden());
     }
 }

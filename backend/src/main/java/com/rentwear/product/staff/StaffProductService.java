@@ -1,6 +1,9 @@
 package com.rentwear.product.staff;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,8 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
+import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.common.Slugs;
+import com.rentwear.inventory.InventoryItemRepository;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
@@ -39,6 +44,9 @@ import com.rentwear.product.staff.dto.ItemDto;
 import com.rentwear.product.staff.dto.ProductRequest;
 import com.rentwear.product.staff.dto.StaffProductDetail;
 import com.rentwear.product.staff.dto.StaffProductRow;
+import com.rentwear.rental.OrderCodes;
+import com.rentwear.rental.OrderExpiryService;
+import com.rentwear.rental.RentalOrderItem;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,12 +58,17 @@ public class StaffProductService {
     static final int MAX_Q = 100;
     // Trùng với đường dẫn /api/products/search của Hiếu nếu sau này có /products/{slug}
     static final String RESERVED_SLUG = "search";
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
 
     private final ProductRepository productRepository;
     private final ProductItemRepository productItemRepository;
     private final ProductMediaRepository productMediaRepository;
     private final CategoryRepository categoryRepository;
     private final OccasionRepository occasionRepository;
+    private final MediaUrls mediaUrls;
+    private final InventoryItemRepository inventoryItemRepository;
+    private final OrderExpiryService expiry;
+    private final Clock clock;
 
     // 4.1
     @Transactional(readOnly = true)
@@ -110,7 +123,7 @@ public class StaffProductService {
             Long categoryId = p.getCategory().getId();
             return new StaffProductRow(p.getId(), p.getSlug(), p.getName(), categoryId,
                     categoryNames.get(categoryId), p.getPricePerDay(), p.getDepositAmount(), p.getStatus(),
-                    thumbnails.get(p.getId()), own.size(), available, p.getRentCount(), p.getUpdatedAt());
+                    mediaUrls.toPublic(thumbnails.get(p.getId())), own.size(), available, p.getRentCount(), p.getUpdatedAt());
         }));
     }
 
@@ -140,8 +153,8 @@ public class StaffProductService {
         p.setCreatedAt(now);
         p.setUpdatedAt(now);
         p = productRepository.save(p);
-        saveImages(p, req.imageUrls());
-        return StaffProductDetail.of(p, req.imageUrls(), List.of());
+        List<String> stored = saveImages(p, req.imageUrls() == null ? List.of() : req.imageUrls());
+        return StaffProductDetail.of(p, stored.stream().map(mediaUrls::toPublic).toList(), List.of());
     }
 
     // 4.4
@@ -158,10 +171,12 @@ public class StaffProductService {
         }
         apply(p, req);
         p.setUpdatedAt(now());
-        // Xóa ảnh cũ → flush → thêm mới, để không vướng uq_product_media_primary (contract 8.4)
-        productMediaRepository.deleteByProductIdAndType(id, ProductMediaType.IMAGE);
-        productMediaRepository.flush();
-        saveImages(p, req.imageUrls());
+        if (req.imageUrls() != null) {
+            // Xóa ảnh cũ → flush → thêm mới, để không vướng uq_product_media_primary (contract 8.4)
+            productMediaRepository.deleteByProductIdAndType(id, ProductMediaType.IMAGE);
+            productMediaRepository.flush();
+            saveImages(p, req.imageUrls());
+        }
         return detail(p);
     }
 
@@ -199,8 +214,7 @@ public class StaffProductService {
         return productItemRepository.saveAll(created).stream().map(ItemDto::from).toList();
     }
 
-    // 4.7
-    @Transactional
+    // 4.7. Không có @Transactional: expireOverdue() cần kết nối DB riêng, gọi khi đang giữ một kết nối dễ làm cạn pool
     public ItemDto changeItemStatus(Long id, Long itemId, String status) {
         ProductItemStatus target = ProductItemStatus.valueOf(status);
         if (target == ProductItemStatus.RENTED) {
@@ -212,7 +226,18 @@ public class StaffProductService {
         if (item.getStatus() == ProductItemStatus.RENTED) {
             throw new ApiException(HttpStatus.CONFLICT, "ITEM_RENTED", "Bộ đồ đang được thuê, không đổi trạng thái được");
         }
+        if (target == ProductItemStatus.REPAIR || target == ProductItemStatus.RETIRED) {
+            expiry.expireOverdue();
+            List<RentalOrderItem> booked = inventoryItemRepository.findUpcoming(List.of(itemId), LocalDate.now(clock));
+            if (!booked.isEmpty()) {
+                RentalOrderItem next = booked.getFirst();
+                throw new ApiException(HttpStatus.CONFLICT, "ITEM_BOOKED", "Bộ đồ đã có đơn "
+                        + OrderCodes.format(next.getOrder().getId()) + " từ " + next.getStartDate().format(DAY_MONTH)
+                        + ", xử lý đơn đó trước");
+            }
+        }
         item.setStatus(target);
+        productItemRepository.save(item);
         return ItemDto.from(item);
     }
 
@@ -223,7 +248,7 @@ public class StaffProductService {
     private StaffProductDetail detail(Product p) {
         List<String> images = productMediaRepository
                 .findByProductIdAndTypeOrderBySortOrderAscIdAsc(p.getId(), ProductMediaType.IMAGE).stream()
-                .map(ProductMedia::getUrl).toList();
+                .map(m -> mediaUrls.toPublic(m.getUrl())).toList();
         List<ItemDto> items = productItemRepository.findByProductId(p.getId()).stream()
                 .sorted(Comparator.comparing(ProductItem::getSize).thenComparing(ProductItem::getCode))
                 .map(ItemDto::from).toList();
@@ -254,7 +279,9 @@ public class StaffProductService {
         p.setOccasions(new HashSet<>(occasions));
     }
 
-    private void saveImages(Product p, List<String> urls) {
+    /** Lưu link ảnh của chính server dạng "/images/..."; trả lại các link đã lưu. */
+    private List<String> saveImages(Product p, List<String> imageUrls) {
+        List<String> urls = imageUrls.stream().map(mediaUrls::toStored).toList();
         List<ProductMedia> media = new ArrayList<>();
         for (int i = 0; i < urls.size(); i++) {
             ProductMedia m = new ProductMedia();
@@ -266,6 +293,7 @@ public class StaffProductService {
             media.add(m);
         }
         productMediaRepository.saveAll(media);
+        return urls;
     }
 
     private static String checkSlug(String slug) {
