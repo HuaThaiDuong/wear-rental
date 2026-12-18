@@ -124,6 +124,26 @@ img {
     justify-content: center;
 }
 
+/* Icon giỏ và số món trên góc */
+.cart-icon {
+    position: relative;
+}
+
+.cart-icon__count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--yellow);
+    color: var(--green-900);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+}
+
 .btn-white {
     display: inline-flex;
     align-items: center;
@@ -159,6 +179,23 @@ img {
     background: #fff;
     border-radius: 4px;
     padding: 3px 6px;
+}
+
+/* Điện thoại: tên tài khoản tự co lại để Header không đẩy trang cuộn ngang */
+@media (max-width: 640px) {
+    .header__inner {
+        padding: 0 12px;
+    }
+
+    .header__actions,
+    .user-menu {
+        min-width: 0;
+    }
+
+    .cart-icon,
+    .user-menu__trigger svg {
+        flex: none;
+    }
 }
 
 .logo-viewer {
@@ -337,7 +374,7 @@ img {
 
 @media (max-width: 640px) {
     .user-menu__trigger {
-        max-width: 150px;
+        max-width: min(150px, 100%);
     }
 
     .user-menu__panel {
