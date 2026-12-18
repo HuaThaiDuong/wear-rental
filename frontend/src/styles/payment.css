@@ -1,0 +1,28 @@
+/* Trang thanh toán (/payment/:orderId). Khung, thẻ, nút chính, bảng tiền dùng lại .cart-* (cart.css) */
+
+.payment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.payment-info { display: flex; flex-direction: column; gap: 14px; }
+
+.payment-timer { padding: 10px 14px; border: 1px solid #ead48b; border-radius: 10px; background: #fdf6dc; color: #5f4700; font-size: 14px; text-align: center; }
+.payment-timer .countdown { font-size: 18px; }
+.payment-closed { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: #f2f3f0; font-size: 14px; }
+
+.payment-sandbox { padding: 12px 14px; border-radius: 10px; background: #fafafa; font-size: 13px; }
+.payment-sandbox summary { margin-top: 6px; color: var(--green-700); font-weight: 600; cursor: pointer; }
+.payment-sandbox dl { margin-top: 8px; }
+.payment-sandbox dl div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.payment-sandbox dt { color: var(--muted); }
+.payment-sandbox dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+.payment-detail { display: grid; place-items: center; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--green-900); font-size: 14px; font-weight: 600; }
+.payment-detail:hover { background: #f5f6f3; }
+
+/* Xếp dọc. aside "tan" ra (display: contents) để thanh nút là con trực tiếp của .payment-group:
+   dính đáy màn hình suốt trang, tới cuối trang thì nằm yên phía trên Footer */
+@media (max-width: 1000px) {
+  .payment-group { display: flex; flex-direction: column; align-items: stretch; }
+  .payment-side { display: contents; }
+  /* Khối tiền lên đầu: đồng hồ và "Hết giờ giữ đồ" thấy ngay, không phải cuộn */
+  .payment-info { order: -1; padding: 16px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+  .payment-bar { position: sticky; bottom: 0; z-index: 5; order: 1; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+}
