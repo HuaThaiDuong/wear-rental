@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { homePathFor } from "../auth/redirect.js";
+import { useCart } from "../cart/CartContext.jsx";
 import Icon from "./Icon.jsx";
 import usthLogo from "../assets/usth-logo.png";
 
@@ -36,6 +37,7 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   const { user, loading, logout } = useAuth();
+  const { count } = useCart();
 
   // Dropdown cửa hàng: chỉ gọi API khi mở lần đầu (lỗi thì lần mở sau gọi lại)
   const [storeOpen, setStoreOpen] = useState(false);
@@ -118,9 +120,12 @@ export default function Header() {
               </div>
             )}
           </div>
-          <Link to="/orders" className="btn-ghost btn-ghost--icon" aria-label="Đơn thuê">
-            <Icon name="i-cart" size={18} />
-          </Link>
+          {!canManage && (
+            <Link to="/cart" className="btn-ghost btn-ghost--icon cart-icon" aria-label="Giỏ thuê">
+              <Icon name="i-cart" size={18} />
+              {count > 0 && <span className="cart-icon__count">{count}</span>}
+            </Link>
+          )}
           {!loading && (
             user ? (
               <div className="user-menu" ref={menuRef}>
