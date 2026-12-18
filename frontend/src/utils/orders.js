@@ -23,6 +23,7 @@ export const PAYMENT_TYPE = {
 
 export const PAYMENT_METHOD = {
   PAYOS: { label: "QR PayOS" },
+  VNPAY: { label: "VNPay" },
   CASH: { label: "Tiền mặt" },
   BANK_TRANSFER: { label: "Chuyển khoản" },
 };

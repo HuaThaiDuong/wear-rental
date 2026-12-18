@@ -41,7 +41,9 @@ export default function DashboardLayout() {
           title: "Vận hành",
           items: [
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
+            { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/products", label: "Sản phẩm", icon: "list" },
+            { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
           ],
         },
       ]
@@ -50,7 +52,9 @@ export default function DashboardLayout() {
           title: "Vận hành",
           items: [
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
+            { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/products", label: "Sản phẩm", icon: "list" },
+            { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
           ],
         },
       ];
@@ -70,9 +74,12 @@ export default function DashboardLayout() {
   } else if (pathname.startsWith("/staff/")) {
     crumbGroup = "Vận hành";
     if (pathname === "/staff/products") crumbTitle = "Sản phẩm";
+    else if (pathname === "/staff/inventory") crumbTitle = "Kho đồ";
+    else if (pathname === "/staff/orders") crumbTitle = "Đơn thuê";
     else if (pathname === "/staff/products/new") crumbTitle = "Thêm sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/edit$/.test(pathname)) crumbTitle = "Sửa sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/media$/.test(pathname)) crumbTitle = "Ảnh & video";
+    else if (/^\/staff\/orders\/[^/]+$/.test(pathname)) crumbTitle = "Chi tiết đơn";
   }
 
   const initial = (user?.fullName?.trim()?.[0] || "U").toUpperCase();

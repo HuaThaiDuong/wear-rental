@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import IconSprite from "./components/IconSprite.jsx";
 import Header from "./components/Header.jsx";
@@ -11,6 +10,9 @@ import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
 import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
+import StaffOrderDetailPage from "./pages/staff/StaffOrderDetailPage.jsx";
+import StaffOrderListPage from "./pages/staff/StaffOrderListPage.jsx";
+import StaffInventoryPage from "./pages/staff/StaffInventoryPage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -26,21 +28,17 @@ import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
+import CartPage from "./pages/cart/CartPage.jsx";
+import CheckoutPage from "./pages/cart/CheckoutPage.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import RequireRole from "./auth/RequireRole.jsx";
 import GuestOnly from "./auth/GuestOnly.jsx";
-import { POPULAR_PRODUCTS } from "./data/products.js";
 import "./styles/flows.css";
-
-// Dữ liệu demo cho Tổng quan staff/admin và /orders (Iter2/3 thay bằng API)
-const initialStock = POPULAR_PRODUCTS.map((product) => ({ ...product, status: "available" }));
 
 export default function App() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const [items, setItems] = useState(initialStock);
-  const [orders, setOrders] = useState([]);
 
   // Chỉ ẩn Header/Footer site khi user THỰC SỰ được vào khu dashboard đó
   const inStaff = /^\/staff(\/|$)/.test(pathname);
@@ -48,8 +46,6 @@ export default function App() {
   const hideSiteChrome =
     (inAdmin && user?.role === "ADMIN") ||
     (inStaff && (user?.role === "STAFF" || user?.role === "ADMIN"));
-
-  const setOrderStatus = (id, status) => setOrders((all) => all.map((order) => order.id === id ? { ...order, status } : order));
 
   return (
     <>
@@ -79,34 +75,29 @@ export default function App() {
           <Route path="/account/password" element={<ChangePasswordPage />} />
           <Route element={<RequireRole roles={["CUSTOMER"]} />}>
             <Route path="/account/rentals" element={<MyRentalsPage />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
             <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
           </Route>
 
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
             <Route path="/staff" element={<DashboardLayout />}>
-              <Route
-                index
-                element={
-                  <StaffHomePage
-                    orders={orders}
-                    items={items}
-                    setOrderStatus={setOrderStatus}
-                    setItems={setItems}
-                  />
-                }
-              />
+              <Route index element={<StaffHomePage />} />
               <Route path="products" element={<StaffProductListPage />} />
               <Route path="products/new" element={<StaffProductFormPage />} />
               <Route path="products/:id/edit" element={<StaffProductFormPage />} />
               <Route path="products/:id/media" element={<StaffProductMediaPage />} />
+              <Route path="inventory" element={<StaffInventoryPage />} />
+              <Route path="orders" element={<StaffOrderListPage />} />
+              <Route path="orders/:id" element={<StaffOrderDetailPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
 
           <Route element={<RequireRole roles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardLayout />}>
-              <Route index element={<AdminHomePage orders={orders} items={items} />} />
+              <Route index element={<AdminHomePage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
