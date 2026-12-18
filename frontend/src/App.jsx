@@ -25,7 +25,9 @@ import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage.jsx";
 import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
+import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
+import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
 import CartPage from "./pages/cart/CartPage.jsx";
 import CheckoutPage from "./pages/cart/CheckoutPage.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
@@ -72,9 +74,11 @@ export default function App() {
           <Route path="/account/profile" element={<ProfilePage />} />
           <Route path="/account/password" element={<ChangePasswordPage />} />
           <Route element={<RequireRole roles={["CUSTOMER"]} />}>
+            <Route path="/account/rentals" element={<MyRentalsPage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
+            <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
           </Route>
 
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
