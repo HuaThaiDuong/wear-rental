@@ -85,9 +85,14 @@ export default function PaymentResultPage() {
     setActionError("");
     setReordering(true);
     try {
-      await api.post(`/me/orders/${order.id}/reorder`);
-      await refreshCart();
-      navigate("/cart");
+      const { added, skipped } = await api.post(`/me/orders/${order.id}/reorder`);
+      if (added > 0) {
+        await refreshCart();
+        const skippedText = skipped > 0 ? `, ${skipped} món không còn đặt được` : "";
+        navigate("/cart", { state: { notice: `Đã thêm ${added} món vào giỏ${skippedText}` } });
+        return;
+      }
+      setActionError("Không thêm được món nào (hết đồ, ngày đã qua hoặc sản phẩm tạm ngừng)");
     } catch (err) {
       setActionError(err?.message || "Không thể đặt lại đơn");
     } finally {
@@ -245,7 +250,7 @@ export default function PaymentResultPage() {
               </div>
 
               <div className="rental-alert rental-alert--warning">
-                <p>Chưa nhận được thanh toán. Nếu bạn đã chuyển khoản, vui lòng đợi ít phút.</p>
+                <p>Chưa nhận được thanh toán. Nếu bạn vừa thanh toán trên VNPay, vui lòng đợi ít phút rồi bấm Kiểm tra lại.</p>
               </div>
 
               <div className="payment-result__actions">
