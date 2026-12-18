@@ -1,7 +1,7 @@
 # Chỉ dùng khi chạy profile dev (mặc định trên máy). Ghi đè cấu hình trong application.yml.
 spring:
   config:
-    # Khóa PayOS/Cloudinary/BANK_* cho máy dev (mỗi dòng TÊN_BIẾN=giá_trị, đã gitignore).
+    # Khóa VNPay/Cloudinary cho máy dev (mỗi dòng TÊN_BIẾN=giá_trị, đã gitignore).
     # Không có file thì app vẫn chạy (thanh toán và upload báo 503).
     import: optional:file:./secrets.local.properties
   flyway:

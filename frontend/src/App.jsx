@@ -27,6 +27,7 @@ import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
+import PaymentPage from "./pages/payment/PaymentPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
 import CartPage from "./pages/cart/CartPage.jsx";
 import CheckoutPage from "./pages/cart/CheckoutPage.jsx";
@@ -78,6 +79,7 @@ export default function App() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
+            <Route path="/payment/:orderId" element={<PaymentPage />} />
             <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
           </Route>
 
