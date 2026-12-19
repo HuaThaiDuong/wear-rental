@@ -65,6 +65,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OrderService {
     static final int MAX_PENDING = 3;
+    static final int MAX_PAY_ON_PICKUP = 2;
     static final int MAX_LIMIT = 50;
     private static final String OVERLAP_CONSTRAINT = "ex_rental_item_no_overlap";
     static final String LATE_PAYMENT_REASON = "Thanh toán sau khi hết giờ giữ đồ, đồ đã có người khác đặt";
@@ -210,13 +211,61 @@ public class OrderService {
     }
 
     /**
+     * POST /api/me/orders/{id}/pay-on-pickup: khách chọn trả khi nhận đồ (COD). Đơn PENDING_PAYMENT còn hạn →
+     * CONFIRMED, bỏ link VNPay đang chờ, ghi khoản CASH PENDING để nhân viên thu sau (9.3). paidAt vẫn null.
+     */
+    @Transactional
+    public OrderDto payOnPickup(Long userId, Long id) {
+        expiry.expireOverdue();
+        RentalOrder order = orderRepository.findWithLockById(id)
+                .filter(o -> userId.equals(o.getUserId()))
+                .orElseThrow(OrderService::orderNotFound);
+        Instant now = Instant.now(clock);
+        if (!OrderMapper.canPay(order, now)) {
+            throw new ApiException(HttpStatus.CONFLICT, "ORDER_NOT_PAYABLE", "Đơn không còn chờ thanh toán");
+        }
+        // ponytail: đếm không khóa (như MAX_PENDING), hai đơn chọn COD đúng cùng lúc có thể lọt thành 3;
+        // cần chặt thì khóa dòng users trước khi đếm
+        long unpaid = orderRepository.countByUserIdAndStatusAndPayOnPickupTrueAndPaidAtIsNull(userId,
+                RentalOrderStatus.CONFIRMED);
+        if (unpaid >= MAX_PAY_ON_PICKUP) {
+            throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PAY_ON_PICKUP", "Bạn đang có " + unpaid
+                    + " đơn chưa thanh toán, hãy thanh toán hoặc hủy bớt trước khi chọn trả khi nhận đồ");
+        }
+        cancelPendingPayments(order);
+        Payment p = new Payment();
+        p.setOrder(order);
+        p.setType(PaymentType.CHARGE);
+        p.setMethod(PaymentMethod.CASH);
+        p.setStatus(PaymentStatus.PENDING);
+        p.setAmount(order.getTotalAmount());
+        p.setNote("Thanh toán khi nhận đồ");
+        p.setCreatedAt(now);
+        paymentRepository.save(p);
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+        order.setPayOnPickup(true);
+        order.setHoldExpiresAt(null);
+        order.setUpdatedAt(now);
+        addRentCount(order, 1);
+        return mapper.toDto(order, now);
+    }
+
+    /** Khoản đang chờ của đơn (link VNPay, CASH trả khi nhận đồ) → CANCELLED. Không gọi VNPay. */
+    private void cancelPendingPayments(RentalOrder order) {
+        paymentRepository.findByOrderIdAndStatus(order.getId(), PaymentStatus.PENDING)
+                .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
+    }
+
+    /**
      * Hủy đơn đã khóa (findWithLockById). waiveFee = true (nhân viên): đơn PENDING_PAYMENT hoặc CONFIRMED,
      * không phí, không chặn theo ngày nhận, đã thu bao nhiêu hoàn bấy nhiêu. Đơn đã trả → dòng REFUND PENDING.
+     * Đơn chưa thu đồng nào (đang chờ thanh toán, trả khi nhận đồ) → hoàn 0, khoản đang chờ → CANCELLED.
      * Nhả lịch mọi bộ đồ của đơn; đơn CONFIRMED thì rentCount −1 mỗi bộ (khách lẫn nhân viên hủy).
      */
     public void cancel(RentalOrder order, CancelledBy by, String reason, boolean waiveFee) {
         Instant now = Instant.now(clock);
         RentalOrderStatus status = order.getStatus();
+        boolean unpaid = status == RentalOrderStatus.PENDING_PAYMENT || order.isAwaitingPickupPayment();
         long fee;
         long refund;
         if (waiveFee) {
@@ -224,7 +273,7 @@ public class OrderService {
                 throw CancellationPolicy.invalidStatus();
             }
             fee = 0;
-            refund = status == RentalOrderStatus.CONFIRMED ? order.getTotalAmount() : 0;
+            refund = unpaid ? 0 : order.getTotalAmount();
         } else {
             CancellationDto c = cancellationPolicy.require(order, now);
             fee = c.cancelFee();
@@ -233,10 +282,9 @@ public class OrderService {
         if (status == RentalOrderStatus.CONFIRMED) {
             addRentCount(order, -1);
         }
-        if (status == RentalOrderStatus.PENDING_PAYMENT) {
-            // Link VNPay đang chờ của đơn bỏ đi (không gọi VNPay). Khách lỡ trả sau đó thì markPaid ghi trả thừa
-            paymentRepository.findByOrderIdAndStatus(order.getId(), PaymentStatus.PENDING)
-                    .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
+        if (unpaid) {
+            // Khách lỡ trả link VNPay cũ sau đó thì markPaid ghi trả thừa
+            cancelPendingPayments(order);
         }
         close(order, by, reason, fee, refund, now);
     }
@@ -246,9 +294,11 @@ public class OrderService {
      * Gọi lặp (IPN gửi lại) an toàn: trạng thái đơn xét sau khi khóa nên đơn chỉ chuyển trạng thái một lần.
      * Đơn PENDING_PAYMENT → CONFIRMED. Đơn EXPIRED: mọi bộ còn trống (isItemFree, bỏ qua chính đơn này) thì bật lại
      * lịch rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược lại (VNPay) đơn
-     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Trạng thái khác (đơn đã được nhân viên thu tiền, đã hủy...):
+     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Đơn trả khi nhận đồ chưa thu: đây là tiền của đơn (nhân viên
+     * thu, hoặc khách vẫn trả link VNPay cũ) → ghi paidAt, khoản CASH còn chờ → CANCELLED, không phải trả thừa.
+     * Trạng thái khác (đơn đã được nhân viên thu tiền, đã hủy...):
      * payment vẫn PAID, đơn giữ nguyên, thêm REFUND PENDING bằng số vừa thu (trả thừa, Iter3 hoàn).
-     * Nhân viên (9.3) không vào nhánh này vì confirmPayment chặn trạng thái trước khi gọi.
+     * Nhân viên (9.3) không vào nhánh trả thừa vì confirmPayment chặn trạng thái trước khi gọi.
      */
     @Transactional
     public RentalOrder markPaid(Long orderId, Payment payment, boolean failIfTaken) {
@@ -270,6 +320,12 @@ public class OrderService {
         paymentRepository.save(payment);
         if (taken) {
             close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), now);
+            return order;
+        }
+        if (order.isAwaitingPickupPayment()) {
+            cancelPendingPayments(order);
+            order.setPaidAt(now);
+            order.setUpdatedAt(now);
             return order;
         }
         if (status != RentalOrderStatus.PENDING_PAYMENT && status != RentalOrderStatus.EXPIRED) {

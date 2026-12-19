@@ -5,6 +5,7 @@ import { useCart } from "../../cart/CartContext.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
+import { isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/flows.css";
 import "../../styles/my-rentals.css";
 
@@ -159,6 +160,7 @@ export default function PaymentResultPage() {
 
   if (!order) return null;
 
+  const awaitingPickup = isAwaitingPickupPayment(order);
   const storeAddress = order.store
     ? [order.store.address, order.store.city].filter(Boolean).join(", ")
     : "";
@@ -190,9 +192,16 @@ export default function PaymentResultPage() {
                   <span className="flow-kicker">KẾT QUẢ THANH TOÁN</span>
                   <h1>Đặt thuê thành công</h1>
                   <p className="rental-meta">
-                    Mã đơn <strong>{order.code}</strong> · Tổng thanh toán{" "}
-                    <strong>{formatVND(order.totalAmount)}</strong>
+                    Mã đơn <strong>{order.code}</strong>
+                    {!awaitingPickup && (
+                      <> · Tổng thanh toán <strong>{formatVND(order.totalAmount)}</strong></>
+                    )}
                   </p>
+                  {awaitingPickup && (
+                    <p className="rental-meta">
+                      Thanh toán khi nhận đồ: <strong>{formatVND(order.totalAmount)}</strong>
+                    </p>
+                  )}
                 </div>
               </div>
 

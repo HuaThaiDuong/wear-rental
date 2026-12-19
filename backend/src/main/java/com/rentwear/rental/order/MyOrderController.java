@@ -55,6 +55,11 @@ public class MyOrderController {
         return orderService.cancelMine(userId(jwt), id, req == null ? null : req.reason());
     }
 
+    @PostMapping("/{id}/pay-on-pickup")
+    public OrderDto payOnPickup(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return orderService.payOnPickup(userId(jwt), id);
+    }
+
     @PostMapping("/{id}/reorder")
     public ReorderResult reorder(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
         return orderService.reorder(userId(jwt), id);

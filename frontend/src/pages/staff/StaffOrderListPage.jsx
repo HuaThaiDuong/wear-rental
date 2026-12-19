@@ -5,7 +5,7 @@ import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { formatVND } from "../../utils/format.js";
 import { formatDateShort } from "../../utils/dates.js";
-import { ORDER_CHANNEL, STAFF_TABS } from "../../utils/orders.js";
+import { ORDER_CHANNEL, STAFF_TABS, isAwaitingPickupPayment } from "../../utils/orders.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/staff-orders.css";
 
@@ -178,7 +178,7 @@ export default function StaffOrderListPage() {
                 <td className="r num">{row.itemCount ?? 0}</td>
                 <td className="r num so-list-total">{formatVND(row.totalAmount)}</td>
                 <td>{ORDER_CHANNEL[row.channel]?.label ?? row.channel ?? "—"}</td>
-                <td><OrderStatusBadge status={row.status} /></td>
+                <td><OrderStatusBadge status={row.status} awaitingPickup={isAwaitingPickupPayment(row)} /></td>
               </tr>
             ))}
           </tbody>

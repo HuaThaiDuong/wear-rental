@@ -2,6 +2,7 @@ package com.rentwear.rental;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
@@ -29,8 +30,14 @@ public class RentalDates {
         return LocalDate.now(clock);
     }
 
+    /** Hôm nay + MIN_LEAD_DAYS; nếu cho nhận trong ngày mà đã tới giờ chốt thì là ngày mai. */
     public LocalDate firstStartDate() {
-        return today().plusDays(policies.minLeadDays());
+        LocalDateTime now = LocalDateTime.now(clock);
+        int lead = policies.minLeadDays();
+        if (lead == 0 && now.getHour() >= policies.sameDayCutoffHour()) {
+            lead = 1;
+        }
+        return now.toLocalDate().plusDays(lead);
     }
 
     public LocalDate lastStartDate() {

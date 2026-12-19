@@ -68,7 +68,7 @@ public class OrderMapper {
                 StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
                 o.getCustomerName(), o.getCustomerPhone(), o.getNote(),
                 o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
-                o.getHoldExpiresAt(), o.getPaidAt(), o.getCreatedAt(),
+                o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt(),
                 o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
                 items.stream().map(i -> toItemDto(i, thumbs)).toList(),
                 canPay(o, now), cancellationPolicy.preview(o, now));
@@ -84,7 +84,7 @@ public class OrderMapper {
             return new OrderSummaryDto(o.getId(), OrderCodes.format(o.getId()), o.getStatus(), o.getStartDate(),
                     o.getEndDate(), o.getRentalDays(), o.getTotalAmount(), o.getItems().size(),
                     f == null ? null : new OrderSummaryDto.FirstItem(f.getProductName(), thumbs.get(f.getProduct().getId())),
-                    o.getHoldExpiresAt(), o.getCreatedAt());
+                    o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt());
         }).toList();
     }
 

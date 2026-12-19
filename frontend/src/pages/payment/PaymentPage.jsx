@@ -3,9 +3,12 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useCart } from "../../cart/CartContext.jsx";
 import Countdown from "../../components/Countdown.jsx";
+import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
+import { formatVND } from "../../utils/format.js";
 import { CartMoney, CartThumb, datesLabel, variantLabel } from "../cart/CartPage.jsx";
 import "../../styles/forms.css";
+import "../../styles/my-rentals.css";
 import "../../styles/products.css";
 import "../../styles/product-detail.css";
 import "../../styles/cart.css";
@@ -52,6 +55,9 @@ function Payment({ orderId }) {
   const [timedOut, setTimedOut] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [reorderError, setReorderError] = useState("");
+  const [codOpen, setCodOpen] = useState(false);
+  const [codSubmitting, setCodSubmitting] = useState(false);
+  const [codError, setCodError] = useState("");
   const refreshing = useRef(false);
 
   const resultPath = `/payment/${orderId}/result`;
@@ -129,6 +135,18 @@ function Payment({ orderId }) {
   const pay = () => {
     setRedirecting(true);
     window.location.assign(payment.checkoutUrl);
+  };
+
+  const payOnPickup = async () => {
+    setCodError("");
+    setCodSubmitting(true);
+    try {
+      await api.post(`/me/orders/${orderId}/pay-on-pickup`);
+      navigate(resultPath, { replace: true });
+    } catch (err) {
+      setCodError(err.message);
+      setCodSubmitting(false);
+    }
   };
 
   const reorder = async () => {
@@ -244,7 +262,7 @@ function Payment({ orderId }) {
                 {payError && (
                   <div className="form-alert" role="alert">
                     <p>{payError.message}</p>
-                    {unavailable && <p>Bạn có thể thanh toán tại cửa hàng khi nhận đồ</p>}
+                    {unavailable && <p>Bấm nút bên dưới để giữ đơn và trả tiền khi nhận đồ</p>}
                   </div>
                 )}
                 {payment?.sandbox && (
@@ -275,20 +293,56 @@ function Payment({ orderId }) {
                 {reordering ? "Đang thêm vào giỏ..." : "Đặt lại"}
               </button>
             </div>
-          ) : !unavailable && (
+          ) : (
             <div className="payment-bar">
-              {payError ? (
+              {payError ? !unavailable && (
                 <button type="button" className="cart-btn" onClick={reload}>Thử lại</button>
               ) : (
                 <button type="button" className="cart-btn" disabled={!payment || redirecting} onClick={pay}>
                   {redirecting ? "Đang chuyển sang VNPay..." : "Thanh toán qua VNPay"}
                 </button>
               )}
+              {/* VNPay chưa bật (503): đây là cách duy nhất nên thành nút chính */}
+              <button
+                type="button"
+                className={unavailable ? "cart-btn" : "cart-btn payment-cod"}
+                disabled={redirecting}
+                onClick={() => { setCodError(""); setCodOpen(true); }}
+              >
+                Thanh toán khi nhận đồ tại cửa hàng
+              </button>
             </div>
           )}
           <Link className="payment-detail" to={`/account/rentals/${order.id}`}>Xem chi tiết đơn</Link>
         </aside>
       </div>
+
+      <Modal
+        open={codOpen && !expired && !cancelled}
+        title="Thanh toán khi nhận đồ"
+        onClose={() => !codSubmitting && setCodOpen(false)}
+        footer={
+          <>
+            <button type="button" className="rental-btn" disabled={codSubmitting} onClick={() => setCodOpen(false)}>
+              Đóng
+            </button>
+            <button
+              type="button"
+              className="rental-btn rental-btn--primary"
+              disabled={codSubmitting}
+              onClick={payOnPickup}
+            >
+              {codSubmitting ? "Đang xác nhận..." : "Xác nhận"}
+            </button>
+          </>
+        }
+      >
+        <p>
+          Đơn được giữ tới ngày nhận, trả <strong>{formatVND(order.totalAmount)}</strong> khi nhận đồ tại{" "}
+          <strong>{store?.name ?? "cửa hàng"}</strong>.
+        </p>
+        {codError && <div className="form-alert" role="alert" style={{ marginTop: 10 }}>{codError}</div>}
+      </Modal>
     </main>
   );
 }

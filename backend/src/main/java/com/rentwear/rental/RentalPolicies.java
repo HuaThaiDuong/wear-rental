@@ -40,6 +40,11 @@ public class RentalPolicies {
         return get("MIN_LEAD_DAYS");
     }
 
+    /** Giờ VN (0–24): từ giờ này trở đi không nhận đồ trong ngày nữa. Chỉ dùng khi minLeadDays = 0. */
+    public int sameDayCutoffHour() {
+        return get("SAME_DAY_CUTOFF_HOUR");
+    }
+
     public int bookingWindowDays() {
         return get("BOOKING_WINDOW_DAYS");
     }

@@ -279,6 +279,34 @@ class MarkPaidTest {
     }
 
     @Test
+    void unpaidPayOnPickup_vnpayPaysOldLink_notOverpaid_cashCancelled_thenSecondPaymentIsOverpaid() {
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+        order.setPayOnPickup(true);
+        Payment pickup = cash(4_800_000L);
+        given(paymentRepository.findByOrderIdAndStatus(123L, PaymentStatus.PENDING)).willReturn(List.of(pickup));
+        Payment link = cash(4_800_000L);
+        link.setMethod(PaymentMethod.VNPAY);
+        link.setStatus(PaymentStatus.CANCELLED); // hủy lúc khách chọn trả khi nhận đồ
+
+        service.markPaid(123L, link, false);
+
+        assertThat(link.getStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(pickup.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
+        assertThat(order.getPaidAt()).isEqualTo(NOW);
+        verify(paymentRepository).save(link); // không có dòng REFUND
+        assertThat(vest.getRentCount()).isEqualTo(7);
+
+        // Đã thu đủ rồi, trả lần nữa mới là trả thừa
+        Payment again = cash(4_800_000L);
+        again.setMethod(PaymentMethod.VNPAY);
+        service.markPaid(123L, again, false);
+        ArgumentCaptor<Payment> saved = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository, times(3)).save(saved.capture());
+        assertThat(saved.getValue().getType()).isEqualTo(PaymentType.REFUND);
+    }
+
+    @Test
     void customerCancelsPendingOrder_pendingVnPayLinkCancelled() {
         order.setUserId(3L);
         order.setHoldExpiresAt(NOW.plusSeconds(600));

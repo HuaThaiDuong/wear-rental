@@ -73,6 +73,21 @@ class CancellationPolicyTest {
     }
 
     @Test
+    void unpaidPayOnPickup_noFee_noRefund_evenAfterFreeUntil_butNotFromStartDate() {
+        RentalOrder o = order(RentalOrderStatus.CONFIRMED);
+        o.setPayOnPickup(true);
+        assertThat(policy.preview(o, FREE_UNTIL.plusSeconds(60)))
+                .isEqualTo(new CancellationDto(true, FREE_UNTIL, 0L, 0L));
+        assertThatThrownBy(() -> policy.require(o, Instant.parse("2026-12-19T17:00:00Z")))
+                .hasFieldOrPropertyWithValue("code", "CANCEL_TOO_LATE");
+
+        // Đã thu tiền rồi thì theo luật như đơn trả online
+        o.setPaidAt(FREE_UNTIL);
+        assertThat(policy.preview(o, FREE_UNTIL.plusSeconds(60)))
+                .isEqualTo(new CancellationDto(true, FREE_UNTIL, 370_000L, 2_364_567L));
+    }
+
+    @Test
     void otherStatuses_notAllowed_requireThrowsInvalidOrderStatus() {
         for (RentalOrderStatus s : new RentalOrderStatus[] {RentalOrderStatus.EXPIRED, RentalOrderStatus.CANCELLED,
                 RentalOrderStatus.PICKED_UP, RentalOrderStatus.RETURNED, RentalOrderStatus.COMPLETED}) {

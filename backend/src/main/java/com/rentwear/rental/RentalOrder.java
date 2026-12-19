@@ -94,6 +94,10 @@ public class RentalOrder {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    // Khách chọn trả khi nhận đồ (V19). Vẫn true sau khi đã thu tiền; còn nợ hay không: isAwaitingPickupPayment()
+    @Column(name = "pay_on_pickup", nullable = false)
+    private boolean payOnPickup;
+
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
@@ -121,4 +125,9 @@ public class RentalOrder {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @BatchSize(size = 50)
     private List<RentalOrderItem> items = new ArrayList<>();
+
+    /** Đơn trả khi nhận đồ (COD) đã giữ chỗ nhưng chưa thu tiền. */
+    public boolean isAwaitingPickupPayment() {
+        return status == RentalOrderStatus.CONFIRMED && payOnPickup && paidAt == null;
+    }
 }

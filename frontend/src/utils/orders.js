@@ -11,6 +11,15 @@ export const ORDER_STATUS = {
   EXPIRED: { label: "Hết hạn thanh toán", tone: "neutral" },
 };
 
+// Nhãn phụ cạnh trạng thái đơn, chỉ hiện khi isAwaitingPickupPayment(order)
+export const PAY_ON_PICKUP = { label: "Trả khi nhận đồ", tone: "warning" };
+
+// Đơn khách chọn trả khi nhận đồ mà cửa hàng chưa thu tiền (payOnPickup vẫn true sau khi đã thu).
+// Dùng được với OrderDto, OrderSummaryDto, StaffOrderRow, StaffOrderDetail
+export function isAwaitingPickupPayment(order) {
+  return order.status === "CONFIRMED" && order.payOnPickup && !order.paidAt;
+}
+
 export const ORDER_CHANNEL = {
   ONLINE: { label: "Đặt online" },
   WALK_IN: { label: "Tại quầy" },

@@ -7,6 +7,7 @@ import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
+import { isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/my-rentals.css";
 
@@ -185,6 +186,7 @@ export default function MyRentalDetailPage() {
   const canCancel = Boolean(order.cancellation?.allowed);
   const canReorder = order.status === "EXPIRED" || order.status === "CANCELLED";
   const showActions = canCancel || canReorder;
+  const awaitingPickup = isAwaitingPickupPayment(order);
 
   return (
     <main className="container flow-page">
@@ -212,7 +214,7 @@ export default function MyRentalDetailPage() {
               <h1>{order.code}</h1>
               <p className="rental-meta">Đặt lúc {formatDateTime(order.createdAt)}</p>
             </div>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} awaitingPickup={awaitingPickup} />
           </div>
 
           {order.canPay && (
@@ -399,6 +401,8 @@ export default function MyRentalDetailPage() {
       >
         {order.status === "PENDING_PAYMENT" ? (
           <p>Đơn chưa thanh toán, hủy không mất phí.</p>
+        ) : awaitingPickup ? (
+          <p>Hủy miễn phí, bạn chưa thanh toán đơn này.</p>
         ) : (
           <>
             <p>

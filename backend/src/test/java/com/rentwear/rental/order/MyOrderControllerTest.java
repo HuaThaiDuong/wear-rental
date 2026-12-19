@@ -17,12 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
 import com.rentwear.security.SecurityConfig;
 
@@ -53,6 +55,7 @@ class MyOrderControllerTest {
         for (String role : List.of("STAFF", "ADMIN")) {
             mockMvc.perform(get("/api/me/orders").with(as(role))).andExpect(status().isForbidden());
             mockMvc.perform(post("/api/me/orders/1/cancel").with(as(role))).andExpect(status().isForbidden());
+            mockMvc.perform(post("/api/me/orders/1/pay-on-pickup").with(as(role))).andExpect(status().isForbidden());
         }
     }
 
@@ -70,6 +73,18 @@ class MyOrderControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         verify(orderService, never()).checkout(any(), anyString(), any());
+    }
+
+    @Test
+    void payOnPickup_ok_tooManyIs409WithCode() throws Exception {
+        mockMvc.perform(post("/api/me/orders/5/pay-on-pickup").with(as("CUSTOMER"))).andExpect(status().isOk());
+        verify(orderService).payOnPickup(3L, 5L);
+
+        given(orderService.payOnPickup(3L, 6L)).willThrow(
+                new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PAY_ON_PICKUP", "Bạn đang có 2 đơn chưa thanh toán"));
+        mockMvc.perform(post("/api/me/orders/6/pay-on-pickup").with(as("CUSTOMER")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_PAY_ON_PICKUP"));
     }
 
     @Test

@@ -19,8 +19,13 @@ class RentalDatesTest {
 
     // Múi giờ lấy từ bean Clock thật, để test bắt được nếu TimeConfig lỡ đổi sang UTC
     private static RentalDates at(String instant) {
+        return at(instant, 1);
+    }
+
+    private static RentalDates at(String instant, int minLeadDays) {
         RentalPolicies policies = mock(RentalPolicies.class);
-        given(policies.minLeadDays()).willReturn(1);
+        given(policies.minLeadDays()).willReturn(minLeadDays);
+        given(policies.sameDayCutoffHour()).willReturn(18);
         given(policies.bookingWindowDays()).willReturn(90);
         given(policies.minRentalDays()).willReturn(1);
         given(policies.maxRentalDays()).willReturn(14);
@@ -48,6 +53,34 @@ class RentalDatesTest {
     void startToday_invalid_startTomorrow_ok() {
         assertInvalid(() -> dates.validate(d("2026-12-14"), d("2026-12-16")), "Ngày nhận sớm nhất là 15/12/2026");
         assertThat(dates.validate(d("2026-12-15"), d("2026-12-17"))).isEqualTo(3);
+    }
+
+    @Test
+    void minLeadDaysZero_startToday_ok_yesterday_invalid() {
+        RentalDates sameDay = at("2026-12-14T03:00:00Z", 0);
+        assertThat(sameDay.firstStartDate()).isEqualTo(d("2026-12-14"));
+        assertThat(sameDay.validate(d("2026-12-14"), d("2026-12-14"))).isEqualTo(1);
+        assertInvalid(() -> sameDay.validate(d("2026-12-13"), d("2026-12-14")), "Ngày nhận sớm nhất là 14/12/2026");
+    }
+
+    @Test
+    void minLeadDaysZero_cutoff18h_1759Today_1800Tomorrow() {
+        // 17:59 và 18:00 ngày 14/12 giờ VN
+        RentalDates before = at("2026-12-14T10:59:59Z", 0);
+        assertThat(before.firstStartDate()).isEqualTo(d("2026-12-14"));
+        assertThat(before.validate(d("2026-12-14"), d("2026-12-15"))).isEqualTo(2);
+
+        RentalDates after = at("2026-12-14T11:00:00Z", 0);
+        assertThat(after.firstStartDate()).isEqualTo(d("2026-12-15"));
+        assertInvalid(() -> after.validate(d("2026-12-14"), d("2026-12-15")), "Ngày nhận sớm nhất là 15/12/2026");
+
+        // 0h hôm sau: lại nhận được trong ngày
+        assertThat(at("2026-12-14T17:00:00Z", 0).firstStartDate()).isEqualTo(d("2026-12-15"));
+    }
+
+    @Test
+    void cutoffOnlyAppliesToSameDay_leadDaysOne_unchanged() {
+        assertThat(at("2026-12-14T13:00:00Z", 1).firstStartDate()).isEqualTo(d("2026-12-15"));
     }
 
     @Test
