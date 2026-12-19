@@ -9,7 +9,7 @@ import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
 import ProductGallery from "../../components/rental/ProductGallery.jsx";
 import VariantPicker from "../../components/rental/VariantPicker.jsx";
 import { formatPolicyValue } from "../../utils/catalog.js";
-import { addDays, formatDate, formatDateShort, monthGrid, rentalDays, todayVN } from "../../utils/dates.js";
+import { addDays, formatDate, formatDateShort, monthGrid, readDate, rentalDays, todayVN } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/products.css";
@@ -19,9 +19,6 @@ const MAX_QUANTITY = 5;
 // shortcut: bảng size là ảnh thứ 14 của vest, nhận theo tên file; thêm trường sizeChart vào API khi nhiều sản phẩm có bảng size
 const isSizeChart = (m) => m.url.endsWith("/vest-nam-6-cuc-dang-om-14.webp");
 const POLICY_CODES = ["FREE_CANCEL_HOURS", "CANCEL_FEE_PERCENT", "DEPOSIT_REFUND_DAYS"];
-
-// Ngày trên URL do người dùng sửa được: sai dạng hoặc không có thật (31/02) thì bỏ
-const readDate = (s) => (/^[1-9]\d{3}-\d{2}-\d{2}$/.test(s ?? "") && addDays(s, 0) === s ? s : null);
 
 // key: đổi sản phẩm thì dựng lại trang từ đầu
 export default function ProductDetailPage() {

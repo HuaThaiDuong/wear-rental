@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toQuery } from "../utils/query.js";
 import Icon from "./Icon.jsx";
 
 export default function SearchForm() {
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -9,10 +12,13 @@ export default function SearchForm() {
   const [toType, setToType] = useState("text");
 
   const handleSubmit = (e) => {
-    e.preventDefault(); // TODO: bỏ khi có trang search.html
+    e.preventDefault();
     if (from && to && to < from) {
       alert("Ngày trả phải sau ngày nhận");
+      return;
     }
+    // start, end: cùng tên với trang chi tiết. /products chưa lọc theo ngày, chỉ mang theo trên URL
+    navigate(`/products${toQuery({ q: q.trim(), start: from, end: to })}`);
   };
 
   return (

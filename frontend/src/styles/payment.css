@@ -23,7 +23,7 @@
 
 /* Xếp dọc. aside "tan" ra (display: contents) để thanh nút là con trực tiếp của .payment-group:
    dính đáy màn hình suốt trang, tới cuối trang thì nằm yên phía trên Footer */
-@media (max-width: 1000px) {
+@media (max-width: 1096px) {
   .payment-group { display: flex; flex-direction: column; align-items: stretch; }
   .payment-side { display: contents; }
   /* Khối tiền lên đầu: đồng hồ và "Hết giờ giữ đồ" thấy ngay, không phải cuộn */

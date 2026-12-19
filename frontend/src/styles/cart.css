@@ -52,8 +52,9 @@ a.cart-line__name:hover { text-decoration: underline; }
 .cart-store { gap: 6px; font-size: 14px; }
 .cart-store h2 { margin-bottom: 4px; }
 
-/* Cột trái quá hẹp cho 4 cột của một món: khối tóm tắt xuống cuối nhóm */
-@media (max-width: 1000px) {
+/* Cột trái quá hẹp cho 4 cột của một món: khối tóm tắt xuống cuối nhóm.
+   Mốc đã cộng 96px của thanh icon bên trái; payment.css phải dùng cùng mốc */
+@media (max-width: 1096px) {
   .cart-group { grid-template-columns: minmax(0, 1fr); }
   .cart-summary { position: static; }
 }

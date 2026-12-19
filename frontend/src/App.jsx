@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import IconSprite from "./components/IconSprite.jsx";
 import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
+import CustomerLayout from "./layouts/CustomerLayout.jsx";
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
@@ -53,13 +54,31 @@ export default function App() {
       <IconSprite />
       {!hideSiteChrome && <Header />}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/products" element={<ProductListPage />} />
-        <Route path="/products/:slug" element={<ProductDetailPage />} />
-        <Route path="/orders" element={<Navigate to="/account/rentals" replace />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/faq" element={<FaqPage />} />
-        <Route path="/policy" element={<PolicyPage />} />
+        {/* Trang khách: có thanh icon */}
+        <Route element={<CustomerLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/products" element={<ProductListPage />} />
+          <Route path="/products/:slug" element={<ProductDetailPage />} />
+          <Route path="/orders" element={<Navigate to="/account/rentals" replace />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/policy" element={<PolicyPage />} />
+
+          <Route element={<RequireAuth />}>
+            <Route path="/account/profile" element={<ProfilePage />} />
+            <Route path="/account/password" element={<ChangePasswordPage />} />
+            <Route element={<RequireRole roles={["CUSTOMER"]} />}>
+              <Route path="/account/rentals" element={<MyRentalsPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
+              <Route path="/payment/:orderId" element={<PaymentPage />} />
+              <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
         {/* Chỉ cho khách chưa đăng nhập */}
         <Route element={<GuestOnly />}>
@@ -70,19 +89,8 @@ export default function App() {
 
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Yêu cầu đăng nhập */}
+        {/* Khu nhân viên, quản trị: bố cục riêng */}
         <Route element={<RequireAuth />}>
-          <Route path="/account/profile" element={<ProfilePage />} />
-          <Route path="/account/password" element={<ChangePasswordPage />} />
-          <Route element={<RequireRole roles={["CUSTOMER"]} />}>
-            <Route path="/account/rentals" element={<MyRentalsPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/checkout" element={<CheckoutPage />} />
-            <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
-            <Route path="/payment/:orderId" element={<PaymentPage />} />
-            <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
-          </Route>
-
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
             <Route path="/staff" element={<DashboardLayout />}>
               <Route index element={<StaffHomePage />} />
@@ -105,8 +113,6 @@ export default function App() {
             </Route>
           </Route>
         </Route>
-
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {!hideSiteChrome && <Footer />}
     </>
