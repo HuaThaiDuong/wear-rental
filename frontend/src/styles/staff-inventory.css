@@ -23,6 +23,82 @@
   overflow: hidden;
 }
 
+/* Mỗi dòng một sản phẩm, bấm để mở bảng các bộ */
+.staff-inventory__products {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-inventory__products > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.staff-inventory__row {
+  display: grid;
+  grid-template-columns: 28px 42px minmax(0, 1fr) minmax(0, 580px);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.staff-inventory__row:hover {
+  background: var(--soft2);
+}
+
+.staff-inventory__toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.staff-inventory__name small {
+  display: block;
+  color: var(--muted);
+}
+
+.staff-inventory__meta {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.staff-inventory__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.staff-inventory__items {
+  border-top: 1px solid var(--line);
+  background: var(--soft2);
+}
+
+/* Bộ có mã tem đúng bằng từ khóa tìm */
+.staff-inventory__items tr[aria-current="true"] > td {
+  background: var(--warn-bg);
+}
+
+.staff-inventory__items tr[aria-current="true"] > td:first-child {
+  box-shadow: inset 4px 0 0 var(--b500);
+}
+
+.staff-inventory__more {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
 .staff-inventory__scroll {
   width: 100%;
   overflow-x: auto;
@@ -44,6 +120,7 @@
 }
 
 .staff-inventory__product img,
+.staff-inventory__row > img,
 .staff-inventory__thumb-empty {
   width: 42px;
   height: 50px;
@@ -60,6 +137,7 @@
 }
 
 .staff-inventory__product a,
+.staff-inventory__name a,
 .staff-inventory__booking a {
   color: var(--b700);
   font-weight: 600;
@@ -67,6 +145,7 @@
 }
 
 .staff-inventory__product a:hover,
+.staff-inventory__name a:hover,
 .staff-inventory__booking a:hover {
   text-decoration: underline;
 }
@@ -120,6 +199,23 @@
 
 .staff-inventory .state p {
   margin: 0;
+}
+
+@media (max-width: 960px) {
+  .staff-inventory__row {
+    grid-template-columns: 28px 42px minmax(0, 1fr);
+  }
+
+  .staff-inventory__meta {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  .staff-inventory__chips {
+    display: contents;
+  }
 }
 
 @media (max-width: 640px) {
