@@ -18,6 +18,9 @@
     --red: #992621;
     --radius: 14px;
     --container: 1120px;
+    --header-h: 68px;
+    /* thanh icon dính đáy của trang khách, chỉ có dưới 1024px */
+    --bar-h: 60px;
 }
 
 *,
@@ -78,18 +81,24 @@ img {
 
 /* ---------- Header ---------- */
 .header {
-    background: var(--green-700);
-    color: #fff;
+    height: var(--header-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
     position: sticky;
     top: 0;
     z-index: 20;
+}
+
+.header .logo {
+    color: var(--green-900);
 }
 
 .header__inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 68px;
+    height: 100%;
+    padding: 0 24px;
     gap: 12px;
 }
 
@@ -99,23 +108,69 @@ img {
     gap: 10px;
 }
 
+.header__search {
+    display: none;
+    position: relative;
+    color: var(--muted);
+}
+
+.header__search svg {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    pointer-events: none;
+}
+
+.header__search input {
+    width: 100%;
+    height: 42px;
+    padding: 0 16px 0 42px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14px;
+}
+
+.header__search input:focus {
+    outline: 2px solid rgba(64, 129, 61, 0.25);
+    border-color: var(--green-700);
+}
+
+/* Đủ rộng: ô tìm kiếm ở giữa, hai bên chia đều chỗ còn lại */
+@media (min-width: 1024px) {
+    .header__inner {
+        display: grid;
+        grid-template-columns: 1fr minmax(0, 480px) 1fr;
+        gap: 24px;
+    }
+
+    .header__search {
+        display: block;
+    }
+
+    .header__actions {
+        justify-self: end;
+    }
+}
+
 .btn-ghost {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     height: 42px;
     padding: 0 16px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    background: var(--surface);
     border-radius: 10px;
     cursor: pointer;
     font-size: 14px;
     font-weight: 500;
-    color: #fff;
+    color: var(--green-900);
 }
 
 .btn-ghost:hover {
-    background: rgba(255, 255, 255, 0.16);
+    background: var(--green-50);
 }
 
 .btn-ghost--icon {
@@ -126,6 +181,7 @@ img {
 
 /* Icon giỏ và số món trên góc */
 .cart-icon {
+    flex: none;
     position: relative;
 }
 
@@ -150,6 +206,7 @@ img {
     white-space: nowrap;
     height: 42px;
     padding: 0 20px;
+    border: 1px solid var(--border);
     border-radius: 10px;
     background: #fff;
     color: var(--green-900);
@@ -159,6 +216,16 @@ img {
 
 .btn-white:hover {
     background: #f0f5ef;
+}
+
+.btn-white--solid {
+    border-color: var(--green-700);
+    background: var(--green-700);
+    color: #fff;
+}
+
+.btn-white--solid:hover {
+    background: #356d33;
 }
 
 .header__partner-logo-button {
@@ -174,6 +241,7 @@ img {
 .header__partner-logo {
     display: block;
     width: 112px;
+    max-width: none;
     height: 54px;
     object-fit: contain;
     background: #fff;
@@ -192,7 +260,6 @@ img {
         min-width: 0;
     }
 
-    .cart-icon,
     .user-menu__trigger svg {
         flex: none;
     }
@@ -244,54 +311,70 @@ img {
 /* ---------- Footer ---------- */
 .footer {
     background: var(--green-900);
-    color: #fff;
-    padding: 40px 0 22px;
-}
-
-.footer__top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 24px;
-    padding-bottom: 26px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.footer__desc {
-    max-width: 400px;
-    font-size: 14px;
     color: #dbe8d9;
-    margin-top: 10px;
-}
-
-.footer__links {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.footer__links a {
-    padding: 9px 16px;
-    border-radius: 999px;
+    padding: 48px 0 22px;
     font-size: 14px;
-    font-weight: 500;
-    background: rgba(255, 255, 255, 0.1);
-    color: #e7f1e5;
 }
 
-.footer__links a.is-solid {
-    background: #fff;
-    color: var(--green-900);
+/* 5 cột; màn hẹp tự bớt cột, điện thoại còn 1. Khối Liên hệ bị ẩn thì các cột còn lại tự giãn */
+.footer__top {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 32px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.footer__text {
+    margin: 10px 0 16px;
+}
+
+.footer__pill,
+.footer__notice {
+    display: inline-block;
+    padding: 6px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    color: #fff;
+}
+
+.footer__pill:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.footer__title {
+    margin: 4px 0 14px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.footer__list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    list-style: none;
+}
+
+.footer__list a:hover {
+    color: #fff;
+    text-decoration: underline;
 }
 
 .footer__bottom {
     display: flex;
-    justify-content: space-between;
-    gap: 12px;
     flex-wrap: wrap;
-    padding-top: 16px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+    padding-top: 18px;
     font-size: 13px;
-    color: #dbe8d9;
+}
+
+.footer__notice {
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: 12px;
 }
 
 /* ---------- Responsive ---------- */
@@ -310,11 +393,6 @@ img {
         padding: 0 14px;
     }
 
-    .footer__top {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
     .header__partner-logo-button { display: none; }
 }
 
@@ -325,7 +403,6 @@ img {
 
 .user-menu__trigger {
     gap: 6px;
-    border: 0;
     cursor: pointer;
     max-width: 220px;
 }

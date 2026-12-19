@@ -1,11 +1,14 @@
 import { Link } from "react-router-dom";
 import { formatVND } from "../utils/format.js";
+import { toQuery } from "../utils/query.js";
 import Icon from "./Icon.jsx";
+import "../styles/product-card.css";
 
-// Thẻ sản phẩm dùng chung (Home, /products). product là ProductCardDto (contract products mục 2)
-export default function ProductCard({ product: p }) {
+// Thẻ sản phẩm dùng chung (Home, /products). product là ProductCardDto (contract products mục 2).
+// linkParams: tham số gắn thêm vào link, vd { start, end }; giá trị rỗng thì bỏ
+export default function ProductCard({ product: p, linkParams = {} }) {
   return (
-    <Link className="product" to={`/products/${encodeURIComponent(p.slug)}`}>
+    <Link className="product" to={`/products/${encodeURIComponent(p.slug)}${toQuery(linkParams)}`}>
       <div className="product__media">
         {p.image ? (
           <img src={p.image} alt={p.name} loading="lazy" />

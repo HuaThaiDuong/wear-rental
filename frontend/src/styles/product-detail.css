@@ -1,6 +1,6 @@
 /* Trang chi tiết sản phẩm (/products/:slug): bố cục kiểu Shopee, màu của RentWear */
-/* .products-page đặt lề ngang bằng 0 */
-.detail-page { padding: 20px 24px 64px; }
+/* Hẹp hơn .products-page 48px */
+.detail-page { max-width: var(--container); padding: 20px 24px 64px; }
 
 .detail-breadcrumb { margin-bottom: 14px; font-size: 13px; color: var(--muted); }
 .detail-breadcrumb a { color: var(--green-700); }
@@ -249,7 +249,8 @@ button.dates-field__box:disabled { color: var(--muted); background: #f7f7f7; cur
 
 /* Sản phẩm tương tự: một hàng cuộn ngang, 4 thẻ (điện thoại 2 thẻ) */
 .similar { position: relative; }
-.similar__track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* Lề quanh thẻ (bù bằng margin âm): khung cuộn không cắt mất phần phóng to và bóng khi rê chuột */
+.similar__track { display: flex; gap: 14px; margin: -10px -10px -26px; padding: 10px 10px 26px; scroll-padding: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .similar__track::-webkit-scrollbar { display: none; }
 .similar__track .product { flex: 0 0 calc((100% - 42px) / 4); scroll-snap-align: start; }
 .similar__arrow {
@@ -280,8 +281,8 @@ button.dates-field__box:disabled { color: var(--muted); background: #f7f7f7; cur
   .gallery__zoom { display: none; }
 }
 
-/* Cột hẹp: 2 tháng cạnh nhau thì ô ngày quá nhỏ */
-@media (max-width: 1000px) {
+/* Cột hẹp: 2 tháng cạnh nhau thì ô ngày quá nhỏ. Mốc đã cộng 96px của thanh icon bên trái */
+@media (max-width: 1096px) {
   .dates-pop { width: 420px; }
   .dates-pop__head { grid-template-columns: minmax(0, 1fr); }
   .dates-pop__head .dates-field__box { width: 100%; }
@@ -320,12 +321,11 @@ button.dates-field__box:disabled { color: var(--muted); background: #f7f7f7; cur
 
   .detail-actions {
     position: fixed;
-    inset: auto 0 0;
+    inset: auto 0 var(--bar-h); /* nằm ngay trên thanh icon dính đáy */
     z-index: 15;
     flex-wrap: nowrap;
     align-items: stretch;
     gap: 0;
-    padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--border);
     background: var(--surface);
   }
@@ -334,5 +334,5 @@ button.dates-field__box:disabled { color: var(--muted); background: #f7f7f7; cur
   .detail-btn { flex-direction: column; gap: 0; min-width: 0; height: 56px; padding: 0 12px; border: 0; border-radius: 0; font-size: 12px; }
   .detail-btn--primary { padding: 0 22px; font-size: 14px; }
   /* Thanh cố định không che chân trang */
-  .detail-page:has(.detail-actions) ~ .footer { padding-bottom: 80px; }
+  .shell:has(.detail-actions) ~ .footer { padding-bottom: calc(80px + var(--bar-h)); }
 }

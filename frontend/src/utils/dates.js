@@ -25,6 +25,11 @@ export function addDays(iso, n) {
   return fromDayNumber(toDayNumber(iso) + n);
 }
 
+// Ngày trên URL do người dùng sửa được: sai dạng hoặc không có thật (31/02) thì null
+export function readDate(s) {
+  return /^[1-9]\d{3}-\d{2}-\d{2}$/.test(s ?? "") && addDays(s, 0) === s ? s : null;
+}
+
 // Số ngày b − a
 export function diffDays(a, b) {
   return toDayNumber(b) - toDayNumber(a);

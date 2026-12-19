@@ -8,6 +8,7 @@ import FilterDrawer from "../../components/products/FilterDrawer.jsx";
 import FilterSidebar from "../../components/products/FilterSidebar.jsx";
 import SortBar from "../../components/products/SortBar.jsx";
 import { api } from "../../api/client.js";
+import { formatDateShort, readDate } from "../../utils/dates.js";
 import {
   applyPatch,
   countActive,
@@ -15,11 +16,21 @@ import {
   readFilters,
   toApiQuery,
 } from "../../utils/productFilters.js";
+import { toQuery } from "../../utils/query.js";
 import "../../styles/products.css";
+
+// "10/01 – 12/01"; chỉ có một ngày thì ghi rõ ngày nào
+function datesText({ start, end }) {
+  if (start && end) return `${formatDateShort(start)} – ${formatDateShort(end)}`;
+  return start ? `ngày nhận ${formatDateShort(start)}` : `ngày trả ${formatDateShort(end)}`;
+}
 
 export default function ProductListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = readFilters(searchParams);
+  // Ngày mang theo từ ô tìm trang chủ, không phải bộ lọc: API chưa lọc theo ngày, chỉ chuyển tiếp sang trang chi tiết
+  const dates = { start: readDate(searchParams.get("start")), end: readDate(searchParams.get("end")) };
+  if (dates.start && dates.end < dates.start) dates.end = null;
 
   const [searchText, setSearchText] = useState(filters.q);
   const [result, setResult] = useState(null);
@@ -48,8 +59,11 @@ export default function ProductListPage() {
   }, [filters.q]);
 
   const update = (patch) => {
-    setSearchParams(filtersToSearch(applyPatch(filters, patch)));
+    setSearchParams(filtersToSearch({ ...applyPatch(filters, patch), ...dates }));
   };
+  // Ngày có nút × riêng nên xóa bộ lọc không đụng tới
+  const clearFilters = () => setSearchParams(toQuery(dates));
+  const clearDates = () => setSearchParams(filtersToSearch(filters));
 
   const handlePageChange = (page) => {
     update({ page });
@@ -117,7 +131,7 @@ export default function ProductListPage() {
         <button
           type="button"
           className="products-state__btn"
-          onClick={() => setSearchParams({})}
+          onClick={clearFilters}
         >
           Xóa bộ lọc
         </button>
@@ -128,7 +142,7 @@ export default function ProductListPage() {
       <div className={`products-grid-wrap${loading ? " is-loading" : ""}`}>
         <div className="grid-4 products-grid">
           {items.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} linkParams={dates} />
           ))}
         </div>
         <Pagination
@@ -185,8 +199,15 @@ export default function ProductListPage() {
             categories={categories}
             occasions={occasions}
             onChange={update}
-            onClearAll={() => setSearchParams({})}
+            onClearAll={clearFilters}
           />
+
+          {(dates.start || dates.end) && (
+            <p className="products-dates">
+              Đang tìm cho <b>{datesText(dates)}</b>
+              <button type="button" aria-label="Bỏ ngày" onClick={clearDates}>×</button>
+            </p>
+          )}
 
           {body}
         </div>

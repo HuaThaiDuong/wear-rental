@@ -1,0 +1,102 @@
+/* Thẻ sản phẩm (components/ProductCard.jsx): trang chủ, /products, "Sản phẩm tương tự" dùng chung một kiểu */
+
+.product {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+/* Chỉ máy có chuột; điện thoại chạm vào không phóng to */
+@media (hover: hover) {
+  .product:hover {
+    transform: scale(1.03);
+    box-shadow: 0 6px 16px rgba(9, 62, 6, 0.16);
+  }
+}
+
+.product__media {
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  color: #8f908d;
+  background: #f2f2ef;
+  overflow: hidden;
+}
+
+.product__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.product__body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.product h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.product__meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.product__stock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--green-900);
+  margin: 4px 0 12px;
+}
+
+.product__stock::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green-700);
+}
+
+.price-box {
+  margin-top: auto;
+  background: var(--green-50);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.price-box small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.price-box__price {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--green-900);
+}
+
+.price-box__discount {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--red);
+  margin-left: 6px;
+}
+
+@media (max-width: 767.98px) {
+  .product__body {
+    padding: 10px;
+  }
+}

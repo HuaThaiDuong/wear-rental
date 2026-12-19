@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { homePathFor } from "../auth/redirect.js";
 import { useCart } from "../cart/CartContext.jsx";
+import { toQuery } from "../utils/query.js";
 import Icon from "./Icon.jsx";
 import usthLogo from "../assets/usth-logo.png";
 
@@ -30,6 +31,39 @@ function useDismiss(open, ref, setOpen) {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open, ref, setOpen]);
+}
+
+// Ô tìm ở giữa Header (ẩn dưới 1024px). key: URL đổi từ khóa thì ô hiện đúng từ khóa đó
+function HeaderSearch() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const onList = pathname === "/products";
+  const q = onList ? searchParams.get("q") ?? "" : "";
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const text = new FormData(event.currentTarget).get("q").trim();
+    // Đang ở /products: đổi từ khóa vẫn giữ ngày đã chọn
+    const dates = onList && { start: searchParams.get("start"), end: searchParams.get("end") };
+    navigate(`/products${toQuery({ q: text, ...dates })}`);
+  };
+
+  return (
+    <form className="header__search" role="search" onSubmit={handleSubmit}>
+      <Icon name="i-search" size={17} />
+      <input
+        key={q}
+        name="q"
+        type="search"
+        defaultValue={q}
+        maxLength={100}
+        aria-label="Tìm trang phục"
+        placeholder="Tìm váy cưới, vest, áo dài..."
+        autoComplete="off"
+      />
+    </form>
+  );
 }
 
 export default function Header() {
@@ -67,10 +101,11 @@ export default function Header() {
 
   return (
     <header className="header">
-      <div className="container header__inner">
+      <div className="header__inner">
         <Link to="/" className="logo" aria-label="RentWear - trang chủ">
           rent<b>wear</b>
         </Link>
+        <HeaderSearch />
         <div className="header__actions">
           <div className="store-menu" ref={storeRef}>
             <button
@@ -192,7 +227,7 @@ export default function Header() {
                 )}
               </div>
             ) : (
-              <Link className="btn-white" to="/login">Đăng nhập</Link>
+              <Link className="btn-white btn-white--solid" to="/login">Đăng nhập</Link>
             )
           )}
           <button type="button" className="header__partner-logo-button" aria-label="Phóng to logo USTH" onClick={() => setShowPartnerLogo(true)}>
