@@ -51,6 +51,11 @@
   color: var(--muted);
 }
 
+/* Ẩn nhãn tồn kho (hideStock): vẫn cách ô giá */
+.product__meta:has(+ .price-box) {
+  margin-bottom: 12px;
+}
+
 .product__stock {
   display: flex;
   align-items: center;

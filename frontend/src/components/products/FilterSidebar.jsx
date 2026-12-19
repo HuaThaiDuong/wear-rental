@@ -8,7 +8,8 @@ function toInputText(value) {
   return value == null ? "" : String(value);
 }
 
-export default function FilterSidebar({ filters, categories = [], occasions = [], onChange }) {
+// hideAvailable: ẩn nhóm "Tình trạng" khi đang tìm theo ngày
+export default function FilterSidebar({ filters, categories = [], occasions = [], onChange, hideAvailable = false }) {
   const [minInput, setMinInput] = useState(() => toInputText(filters.minPrice));
   const [maxInput, setMaxInput] = useState(() => toInputText(filters.maxPrice));
   const [priceError, setPriceError] = useState("");
@@ -203,17 +204,19 @@ export default function FilterSidebar({ filters, categories = [], occasions = []
         </form>
       </section>
 
-      <section className="filter-group" aria-labelledby="filter-avail-title">
-        <h3 id="filter-avail-title" className="filter-group__title">Tình trạng</h3>
-        <label className="filter-check filter-check--full">
-          <input
-            type="checkbox"
-            checked={filters.available}
-            onChange={(e) => onChange({ available: e.target.checked })}
-          />
-          <span>Chỉ hiện đồ còn sẵn</span>
-        </label>
-      </section>
+      {!hideAvailable && (
+        <section className="filter-group" aria-labelledby="filter-avail-title">
+          <h3 id="filter-avail-title" className="filter-group__title">Tình trạng</h3>
+          <label className="filter-check filter-check--full">
+            <input
+              type="checkbox"
+              checked={filters.available}
+              onChange={(e) => onChange({ available: e.target.checked })}
+            />
+            <span>Chỉ hiện đồ còn sẵn</span>
+          </label>
+        </section>
+      )}
     </div>
   );
 }

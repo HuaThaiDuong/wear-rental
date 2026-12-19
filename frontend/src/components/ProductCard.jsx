@@ -5,8 +5,9 @@ import Icon from "./Icon.jsx";
 import "../styles/product-card.css";
 
 // Thẻ sản phẩm dùng chung (Home, /products). product là ProductCardDto (contract products mục 2).
-// linkParams: tham số gắn thêm vào link, vd { start, end }; giá trị rỗng thì bỏ
-export default function ProductCard({ product: p, linkParams = {} }) {
+// linkParams: tham số gắn thêm vào link, vd { start, end }; giá trị rỗng thì bỏ.
+// hideStock: ẩn "Còn N bộ" / "Tạm hết", vì nhãn này là tình trạng hiện tại, không phải của ngày đang tìm
+export default function ProductCard({ product: p, linkParams = {}, hideStock = false }) {
   return (
     <Link className="product" to={`/products/${encodeURIComponent(p.slug)}${toQuery(linkParams)}`}>
       <div className="product__media">
@@ -21,7 +22,7 @@ export default function ProductCard({ product: p, linkParams = {} }) {
         <span className="product__meta">
           {p.size && `Size ${p.size} · `}Cọc {formatVND(p.deposit)}
         </span>
-        <span className="product__stock">{p.availability}</span>
+        {!hideStock && <span className="product__stock">{p.availability}</span>}
         <div className="price-box">
           <small>{p.rentalPlan}</small>
           <span className="price-box__price">{formatVND(p.price)}</span>

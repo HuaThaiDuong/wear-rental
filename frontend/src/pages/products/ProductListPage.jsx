@@ -31,6 +31,10 @@ export default function ProductListPage() {
   // Ngày mang theo từ ô tìm trang chủ, không phải bộ lọc: API chưa lọc theo ngày, chỉ chuyển tiếp sang trang chi tiết
   const dates = { start: readDate(searchParams.get("start")), end: readDate(searchParams.get("end")) };
   if (dates.start && dates.end < dates.start) dates.end = null;
+  const hasDates = Boolean(dates.start || dates.end);
+  // "Còn sẵn" tính theo hiện tại, không theo ngày đang tìm: có ngày thì bỏ lọc này, gỡ luôn khỏi URL
+  if (hasDates) filters.available = false;
+  const staleAvailable = hasDates && searchParams.has("available");
 
   const [searchText, setSearchText] = useState(filters.q);
   const [result, setResult] = useState(null);
@@ -64,6 +68,10 @@ export default function ProductListPage() {
   // Ngày có nút × riêng nên xóa bộ lọc không đụng tới
   const clearFilters = () => setSearchParams(toQuery(dates));
   const clearDates = () => setSearchParams(filtersToSearch(filters));
+
+  useEffect(() => {
+    if (staleAvailable) setSearchParams(filtersToSearch({ ...filters, ...dates }), { replace: true });
+  }, [staleAvailable]);
 
   const handlePageChange = (page) => {
     update({ page });
@@ -142,7 +150,7 @@ export default function ProductListPage() {
       <div className={`products-grid-wrap${loading ? " is-loading" : ""}`}>
         <div className="grid-4 products-grid">
           {items.map((product) => (
-            <ProductCard key={product.id} product={product} linkParams={dates} />
+            <ProductCard key={product.id} product={product} linkParams={dates} hideStock={hasDates} />
           ))}
         </div>
         <Pagination
@@ -163,6 +171,7 @@ export default function ProductListPage() {
             categories={categories}
             occasions={occasions}
             onChange={update}
+            hideAvailable={hasDates}
           />
         </FilterDrawer>
 
@@ -202,10 +211,11 @@ export default function ProductListPage() {
             onClearAll={clearFilters}
           />
 
-          {(dates.start || dates.end) && (
+          {hasDates && (
             <p className="products-dates">
               Đang tìm cho <b>{datesText(dates)}</b>
               <button type="button" aria-label="Bỏ ngày" onClick={clearDates}>×</button>
+              <small>Bấm vào trang phục để xem còn trống ngày này không</small>
             </p>
           )}
 
