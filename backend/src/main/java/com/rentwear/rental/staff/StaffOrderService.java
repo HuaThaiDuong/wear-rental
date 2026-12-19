@@ -93,7 +93,7 @@ public class StaffOrderService {
                 .findAll(Specification.allOf(specs), PageRequest.of(page - 1, limit, order))
                 .map(o -> new StaffOrderRow(o.getId(), OrderCodes.format(o.getId()), o.getStatus(), o.getChannel(),
                         o.getCustomerName(), o.getCustomerPhone(), o.getStartDate(), o.getEndDate(),
-                        o.getItems().size(), o.getTotalAmount(), o.getPaidAt(), o.getHoldExpiresAt(),
+                        o.getItems().size(), o.getTotalAmount(), o.isPayOnPickup(), o.getPaidAt(), o.getHoldExpiresAt(),
                         o.getCreatedAt()))));
     }
 
@@ -102,34 +102,51 @@ public class StaffOrderService {
         return tx.execute(s -> detail(orderRepository.findById(id).orElseThrow(StaffOrderService::notFound)));
     }
 
-    /** 9.3: ghi khoản thu CASH/BANK_TRANSFER của nhân viên rồi markPaid; payment VNPay đang chờ → CANCELLED. */
+    /**
+     * 9.3: ghi khoản thu CASH/BANK_TRANSFER của nhân viên rồi markPaid; payment VNPay đang chờ → CANCELLED.
+     * Đơn trả khi nhận đồ: dùng lại khoản CASH PENDING tạo lúc khách chọn, không thêm dòng mới.
+     */
     public StaffOrderDetail confirmPayment(Long id, Long staffId, ConfirmPaymentRequest req) {
         expiry.expireOverdue();
         return tx.execute(s -> {
             RentalOrder order = orderRepository.findWithLockById(id).orElseThrow(StaffOrderService::notFound);
-            if (order.getStatus() != RentalOrderStatus.PENDING_PAYMENT
-                    && order.getStatus() != RentalOrderStatus.EXPIRED) {
+            if (!canConfirmPayment(order)) {
                 throw new ApiException(HttpStatus.CONFLICT, "INVALID_ORDER_STATUS",
-                        "Chỉ xác nhận thu tiền được đơn chờ thanh toán hoặc hết hạn");
+                        "Chỉ xác nhận thu tiền được đơn chờ thanh toán, hết hạn hoặc trả khi nhận đồ chưa thu");
             }
+            List<Payment> existing = payments(id);
             // Không gọi VNPay: khách lỡ trả sau đó thì IPN ghi trả thừa (markPaid). PAYOS còn trong dữ liệu mẫu V17
-            payments(id).stream()
+            existing.stream()
                     .filter(p -> (p.getMethod() == PaymentMethod.VNPAY || p.getMethod() == PaymentMethod.PAYOS)
                             && p.getStatus() == PaymentStatus.PENDING)
                     .forEach(p -> p.setStatus(PaymentStatus.CANCELLED));
-            Payment p = new Payment();
-            p.setOrder(order);
-            p.setType(PaymentType.CHARGE);
+            Payment p = existing.stream()
+                    .filter(x -> order.isAwaitingPickupPayment() && x.getType() == PaymentType.CHARGE
+                            && x.getMethod() == PaymentMethod.CASH && x.getStatus() == PaymentStatus.PENDING)
+                    .findFirst()
+                    .orElseGet(() -> newCharge(order));
             p.setMethod(PaymentMethod.valueOf(req.method()));
-            p.setAmount(order.getTotalAmount());
-            p.setStatus(PaymentStatus.PENDING);
             p.setReference(req.reference());
             p.setNote(req.note());
             p.setCreatedBy(userRepository.getReferenceById(staffId));
-            p.setCreatedAt(Instant.now(clock));
             orderService.markPaid(id, p, true);
             return detail(order);
         });
+    }
+
+    private Payment newCharge(RentalOrder order) {
+        Payment p = new Payment();
+        p.setOrder(order);
+        p.setType(PaymentType.CHARGE);
+        p.setAmount(order.getTotalAmount());
+        p.setStatus(PaymentStatus.PENDING);
+        p.setCreatedAt(Instant.now(clock));
+        return p;
+    }
+
+    private static boolean canConfirmPayment(RentalOrder o) {
+        return o.getStatus() == RentalOrderStatus.PENDING_PAYMENT || o.getStatus() == RentalOrderStatus.EXPIRED
+                || o.isAwaitingPickupPayment();
     }
 
     /** 9.4: không tính phí, đã thu bao nhiêu hoàn bấy nhiêu (OrderService.cancel với waiveFee). */
@@ -164,10 +181,10 @@ public class StaffOrderService {
                 StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
                 o.getUserId(), o.getCustomerName(), o.getCustomerPhone(), o.getCustomerEmail(), o.getNote(),
                 o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
-                o.getHoldExpiresAt(), o.getPaidAt(), o.getCreatedAt(),
+                o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt(),
                 o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
                 itemRows, payments(o.getId()).stream().map(PaymentRowDto::from).toList(),
-                st == RentalOrderStatus.PENDING_PAYMENT || st == RentalOrderStatus.EXPIRED,
+                canConfirmPayment(o),
                 st == RentalOrderStatus.PENDING_PAYMENT || st == RentalOrderStatus.CONFIRMED);
     }
 

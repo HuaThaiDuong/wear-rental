@@ -14,6 +14,10 @@
 .payment-sandbox dt { color: var(--muted); }
 .payment-sandbox dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 
+/* Nút phụ "Thanh toán khi nhận đồ", nằm trong .payment-bar dưới nút VNPay */
+.payment-bar { display: flex; flex-direction: column; gap: 8px; }
+.payment-cod { height: 44px; border: 1px solid var(--green-700); background: #fff; color: var(--green-700); font-size: 14px; }
+
 .payment-detail { display: grid; place-items: center; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--green-900); font-size: 14px; font-weight: 600; }
 .payment-detail:hover { background: #f5f6f3; }
 

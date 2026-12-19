@@ -244,6 +244,51 @@ class StaffOrderServiceTest {
         assertThat(vest.getRentCount()).isEqualTo(7);
     }
 
+    private Payment unpaidPickup() {
+        order.setStatus(RentalOrderStatus.CONFIRMED);
+        order.setPayOnPickup(true);
+        order.setHoldExpiresAt(null);
+        Payment p = new Payment();
+        p.setId(9L);
+        p.setMethod(PaymentMethod.CASH);
+        p.setStatus(PaymentStatus.PENDING);
+        p.setAmount(4_800_000L);
+        p.setNote("Thanh toán khi nhận đồ");
+        p.setCreatedAt(NOW.minusSeconds(3600));
+        payments.add(p);
+        return p;
+    }
+
+    @Test
+    void confirmPayment_payOnPickup_reusesPendingCash_noNewRow_thenNotConfirmableAgain() {
+        unpaidPickup();
+        assertThat(service.get(123L).canConfirmPayment()).isTrue();
+
+        StaffOrderDetail d = service.confirmPayment(123L, STAFF,
+                new ConfirmPaymentRequest("BANK_TRANSFER", "FT25348123456", "Khách chuyển khoản tại quầy"));
+
+        assertThat(d.status()).isEqualTo(RentalOrderStatus.CONFIRMED);
+        assertThat(d.payOnPickup()).isTrue();
+        assertThat(d.paidAt()).isEqualTo(NOW);
+        assertThat(d.canConfirmPayment()).isFalse();
+        assertThat(d.payments()).singleElement().satisfies(p -> {
+            assertThat(p.id()).isEqualTo(9L);
+            assertThat(p.status()).isEqualTo(PaymentStatus.PAID);
+            assertThat(p.method()).isEqualTo(PaymentMethod.BANK_TRANSFER);
+            assertThat(p.reference()).isEqualTo("FT25348123456");
+            assertThat(p.note()).isEqualTo("Khách chuyển khoản tại quầy");
+            assertThat(p.createdByName()).isEqualTo("Nhân viên A");
+            assertThat(p.paidAt()).isEqualTo(NOW);
+            assertThat(p.createdAt()).isEqualTo(NOW.minusSeconds(3600));
+        });
+        assertThat(vest.getRentCount()).isEqualTo(7);
+
+        assertThatThrownBy(() -> service.confirmPayment(123L, STAFF, cash()))
+                .hasFieldOrPropertyWithValue("code", "INVALID_ORDER_STATUS");
+        // Đã thu rồi thì nhân viên hủy phải hoàn đủ
+        assertThat(service.cancel(123L, "Khách đổi ý").refundAmount()).isEqualTo(4_800_000L);
+    }
+
     @Test
     void cancel_unknownOrder_404() {
         assertThatThrownBy(() -> service.cancel(9L, "Khách báo hủy")).hasFieldOrPropertyWithValue("code", "NOT_FOUND");

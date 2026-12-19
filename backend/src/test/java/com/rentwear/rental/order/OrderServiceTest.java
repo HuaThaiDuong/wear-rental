@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
@@ -323,6 +324,160 @@ class OrderServiceTest {
         assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
         assertThat(o.getCancelledBy()).isEqualTo(CancelledBy.STAFF);
         assertThat(vest.getRentCount()).isEqualTo(4);
+    }
+
+    private RentalOrder payable() {
+        RentalOrder o = placed(RentalOrderStatus.PENDING_PAYMENT, START);
+        o.setHoldExpiresAt(NOW.plusSeconds(600));
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+        return o;
+    }
+
+    private static Payment pending(PaymentMethod method) {
+        Payment p = new Payment();
+        p.setMethod(method);
+        p.setStatus(PaymentStatus.PENDING);
+        p.setAmount(4_800_000L);
+        return p;
+    }
+
+    @Test
+    void payOnPickup_ok_confirmed_cashPending_vnpayLinkCancelled_rentCountPlusOne() {
+        RentalOrder o = payable();
+        Payment link = pending(PaymentMethod.VNPAY);
+        given(paymentRepository.findByOrderIdAndStatus(123L, PaymentStatus.PENDING)).willReturn(List.of(link));
+        given(orderRepository.countByUserIdAndStatusAndPayOnPickupTrueAndPaidAtIsNull(USER,
+                RentalOrderStatus.CONFIRMED)).willReturn(1L);
+
+        OrderDto dto = service.payOnPickup(USER, 123L);
+
+        InOrder calls = inOrder(expiry, orderRepository);
+        calls.verify(expiry).expireOverdue();
+        calls.verify(orderRepository).findWithLockById(123L);
+        assertThat(dto.status()).isEqualTo(RentalOrderStatus.CONFIRMED);
+        assertThat(dto.payOnPickup()).isTrue();
+        assertThat(dto.paidAt()).isNull();
+        assertThat(dto.holdExpiresAt()).isNull();
+        assertThat(dto.canPay()).isFalse();
+        assertThat(dto.cancellation().cancelFee()).isZero();
+        assertThat(dto.cancellation().refundAmount()).isZero();
+        assertThat(o.getItems()).allSatisfy(i -> assertThat(i.getActive()).isTrue());
+        assertThat(link.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        ArgumentCaptor<Payment> saved = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(saved.capture());
+        Payment cash = saved.getValue();
+        assertThat(cash.getType()).isEqualTo(PaymentType.CHARGE);
+        assertThat(cash.getMethod()).isEqualTo(PaymentMethod.CASH);
+        assertThat(cash.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(cash.getAmount()).isEqualTo(4_800_000L);
+        assertThat(cash.getNote()).isEqualTo("Thanh toán khi nhận đồ");
+        assertThat(vest.getRentCount()).isEqualTo(6);
+
+        // Bấm đúp: lần hai không tạo thêm gì
+        assertThatThrownBy(() -> service.payOnPickup(USER, 123L))
+                .hasFieldOrPropertyWithValue("code", "ORDER_NOT_PAYABLE");
+        assertThat(vest.getRentCount()).isEqualTo(6);
+    }
+
+    @Test
+    void payOnPickup_holdExpired_orderNotPayable() {
+        RentalOrder o = payable();
+        o.setHoldExpiresAt(NOW);
+
+        assertThatThrownBy(() -> service.payOnPickup(USER, 123L))
+                .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT)
+                .hasFieldOrPropertyWithValue("code", "ORDER_NOT_PAYABLE");
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void payOnPickup_thirdUnpaidOrder_tooMany() {
+        RentalOrder o = payable();
+        given(orderRepository.countByUserIdAndStatusAndPayOnPickupTrueAndPaidAtIsNull(USER,
+                RentalOrderStatus.CONFIRMED)).willReturn(2L);
+
+        assertThatThrownBy(() -> service.payOnPickup(USER, 123L))
+                .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT)
+                .hasFieldOrPropertyWithValue("code", "TOO_MANY_PAY_ON_PICKUP")
+                .hasMessage("Bạn đang có 2 đơn chưa thanh toán, hãy thanh toán hoặc hủy bớt "
+                        + "trước khi chọn trả khi nhận đồ");
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void payOnPickup_otherUsersOrder_notFound() {
+        payable().setUserId(99L);
+        assertThatThrownBy(() -> service.payOnPickup(USER, 123L)).hasFieldOrPropertyWithValue("code", "NOT_FOUND");
+    }
+
+    private RentalOrder unpaidPickup(LocalDate start, Payment cash) {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, start);
+        o.setPayOnPickup(true);
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+        given(paymentRepository.findByOrderIdAndStatus(123L, PaymentStatus.PENDING)).willReturn(List.of(cash));
+        return o;
+    }
+
+    @Test
+    void cancelMine_unpaidPayOnPickup_afterFreeWindow_noFee_noRefund_cashCancelled() {
+        Payment cash = pending(PaymentMethod.CASH);
+        unpaidPickup(LocalDate.parse("2026-12-17"), cash);
+
+        OrderDto dto = service.cancelMine(USER, 123L, null);
+
+        assertThat(dto.status()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(dto.cancelFee()).isZero();
+        assertThat(dto.refundAmount()).isZero();
+        assertThat(cash.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(paymentRepository, never()).save(any());
+        assertThat(vest.getRentCount()).isEqualTo(4);
+    }
+
+    @Test
+    void cancelMine_unpaidPayOnPickup_pickupToday_cancelTooLate() {
+        Payment cash = pending(PaymentMethod.CASH);
+        unpaidPickup(LocalDate.parse("2026-12-16"), cash);
+
+        assertThatThrownBy(() -> service.cancelMine(USER, 123L, null))
+                .hasFieldOrPropertyWithValue("code", "CANCEL_TOO_LATE");
+        assertThat(cash.getStatus()).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
+    void cancel_staff_unpaidPayOnPickup_onStartDay_noRefund_cashCancelled() {
+        Payment cash = pending(PaymentMethod.CASH);
+        RentalOrder o = unpaidPickup(LocalDate.parse("2026-12-16"), cash);
+
+        service.cancel(o, CancelledBy.STAFF, "Khách không tới", true);
+
+        assertThat(o.getCancelFee()).isZero();
+        assertThat(o.getRefundAmount()).isZero();
+        assertThat(cash.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void checkout_minLeadDaysZero_pickupToday_ok() {
+        LocalDate today = LocalDate.parse("2026-12-16");
+        given(policies.minLeadDays()).willReturn(0);
+        given(policies.sameDayCutoffHour()).willReturn(18);
+        cartHas(line(7L, today, today, 1));
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", today, today, 1)).willReturn(items(13));
+        given(storeRepository.findAllByStatusOrderBySortOrderAsc(StoreStatus.ACTIVE)).willReturn(List.of(new Store()));
+        given(orderRepository.saveAndFlush(any())).willAnswer(inv -> {
+            RentalOrder o = inv.getArgument(0);
+            o.setId(123L);
+            o.getItems().forEach(i -> i.setId(501L));
+            return o;
+        });
+
+        OrderDto dto = service.checkout(USER, "a@test", request(7L));
+
+        assertThat(dto.startDate()).isEqualTo(today);
+        assertThat(dto.rentalDays()).isEqualTo(1);
+        assertThat(dto.payOnPickup()).isFalse();
     }
 
     @Test

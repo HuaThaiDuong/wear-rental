@@ -35,4 +35,7 @@ public interface RentalOrderRepository extends JpaRepository<RentalOrder, Long>,
     int expireByIds(@Param("ids") List<Long> ids, @Param("now") Instant now);
 
     long countByUserIdAndStatus(Long userId, RentalOrderStatus status);
+
+    /** Với status = CONFIRMED: số đơn trả khi nhận đồ chưa thu tiền của khách (RentalOrder.isAwaitingPickupPayment). */
+    long countByUserIdAndStatusAndPayOnPickupTrueAndPaidAtIsNull(Long userId, RentalOrderStatus status);
 }

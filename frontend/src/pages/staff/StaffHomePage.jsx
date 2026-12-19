@@ -4,6 +4,7 @@ import { api } from "../../api/client.js";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDateShort } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
+import { isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/staff-orders.css";
 
@@ -96,7 +97,7 @@ export default function StaffHomePage({ isAdmin = false }) {
                     <td className="r num">{order.itemCount}</td>
                     <td className="r num">{formatVND(order.totalAmount)}</td>
                     <td>
-                      <OrderStatusBadge status={order.status} />
+                      <OrderStatusBadge status={order.status} awaitingPickup={isAwaitingPickupPayment(order)} />
                     </td>
                   </tr>
                 ))}

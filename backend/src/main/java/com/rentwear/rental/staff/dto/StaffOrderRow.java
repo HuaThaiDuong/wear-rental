@@ -18,6 +18,7 @@ public record StaffOrderRow(
         LocalDate endDate,
         int itemCount,
         Long totalAmount,
+        boolean payOnPickup,
         Instant paidAt,
         Instant holdExpiresAt,
         Instant createdAt) {

@@ -33,6 +33,7 @@ public record StaffOrderDetail(
         Long depositAmount,
         Long totalAmount,
         Instant holdExpiresAt,
+        boolean payOnPickup,
         Instant paidAt,
         Instant createdAt,
         Instant cancelledAt,

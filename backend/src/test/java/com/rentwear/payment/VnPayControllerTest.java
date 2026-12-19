@@ -175,6 +175,19 @@ class VnPayControllerTest {
     }
 
     @Test
+    void ipn_orderSwitchedToPayOnPickup_paidNotOverpaid_noRefund() throws Exception {
+        fx.order.setStatus(RentalOrderStatus.CONFIRMED);
+        fx.order.setPayOnPickup(true);
+        payment.setStatus(PaymentStatus.CANCELLED); // hủy lúc khách chọn trả khi nhận đồ
+
+        ipn(signed(), "00", "Confirm Success");
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(fx.order.getPaidAt()).isNotNull();
+        verify(fx.paymentRepository).save(payment); // chỉ dòng VNPay, không có REFUND
+    }
+
+    @Test
     void return_valid_302ToResult_orderConfirmed() throws Exception {
         call("return", signed())
                 .andExpect(status().isFound())

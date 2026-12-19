@@ -11,6 +11,7 @@ import {
   PAYMENT_METHOD,
   PAYMENT_STATUS,
   PAYMENT_TYPE,
+  isAwaitingPickupPayment,
 } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/my-rentals.css";
@@ -194,7 +195,7 @@ export default function StaffOrderDetailPage() {
         <div>
           <div className="so-head__title">
             <h1>{detail.code}</h1>
-            <OrderStatusBadge status={detail.status} />
+            <OrderStatusBadge status={detail.status} awaitingPickup={isAwaitingPickupPayment(detail)} />
             <span className="pill p-mute">
               {ORDER_CHANNEL[detail.channel]?.label ?? detail.channel}
             </span>
