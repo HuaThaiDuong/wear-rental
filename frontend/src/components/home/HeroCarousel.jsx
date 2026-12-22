@@ -56,7 +56,7 @@ export default function HeroCarousel({ banners }) {
         <div className="hero__track" ref={trackRef} onScroll={handleScroll}>
           {banners.map((banner, i) => (
             <div className="hero__slide" key={banner.title} role="group" aria-roledescription="slide" aria-label={`${i + 1} / ${banners.length}`}>
-              <Banner banner={banner} />
+              <Banner banner={banner} lazy={i !== 0} />
             </div>
           ))}
         </div>

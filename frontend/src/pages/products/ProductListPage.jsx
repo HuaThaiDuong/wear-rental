@@ -148,7 +148,7 @@ export default function ProductListPage() {
   } else {
     body = (
       <div className={`products-grid-wrap${loading ? " is-loading" : ""}`}>
-        <div className="grid-4 products-grid">
+        <div className="products-grid">
           {items.map((product) => (
             <ProductCard key={product.id} product={product} linkParams={dates} hideStock={hasDates} />
           ))}
@@ -163,7 +163,7 @@ export default function ProductListPage() {
   }
 
   return (
-    <main className="container products-page">
+    <main className="products-page">
       <div className="products-layout">
         <FilterDrawer activeCount={countActive(filters)} resultCount={totalItems}>
           <FilterSidebar
