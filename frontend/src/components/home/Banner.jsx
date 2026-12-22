@@ -3,7 +3,7 @@ import Icon from "../Icon.jsx";
 
 // Khung chung cho slide của HeroCarousel và banner phụ. banner là một phần tử trong data/banners.js
 export default function Banner({ banner, small = false, lazy = true }) {
-  const { title, description, cta, link, gradient, image } = banner;
+  const { title, description, cta, link, gradient, image, position } = banner;
   return (
     <div className={small ? "banner banner--small" : "banner"} style={{ background: gradient }}>
       <div className="banner__text">
@@ -13,7 +13,7 @@ export default function Banner({ banner, small = false, lazy = true }) {
       </div>
       <div className="banner__media">
         {image ? (
-          <img src={image} alt={title} loading={lazy ? "lazy" : "eager"} />
+          <img src={image} alt={title} style={{ objectPosition: position }} loading={lazy ? "lazy" : "eager"} />
         ) : (
           <Icon name="i-hanger" size={small ? 36 : 72} />
         )}
