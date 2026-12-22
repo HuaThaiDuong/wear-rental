@@ -28,7 +28,7 @@ export const SORTS = [
   { value: "price_desc", label: "Giá cao → thấp" },
 ];
 
-const POLICY_UNITS = { DAY: "ngày", HOUR: "giờ", MINUTE: "phút" };
+const POLICY_UNITS = { DAY: "ngày", HOUR: "giờ", MINUTE: "phút", COUNT: "đơn" };
 
 // PolicyDto → "1.200.000đ" | "50%" | "14 ngày" | "48 giờ" | "15 phút"
 export function formatPolicyValue({ value, unit }) {

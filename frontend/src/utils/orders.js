@@ -148,3 +148,14 @@ export function cartProblemLabel(item) {
   if (item.problem === "NOT_ENOUGH_ITEMS") return `Chỉ còn ${item.freeCount} bộ trống`;
   return CART_PROBLEM[item.problem]?.label ?? item.problem;
 }
+
+export const ROLE_LABEL = {
+  CUSTOMER: "Khách hàng",
+  STAFF: "Nhân viên",
+  ADMIN: "Quản trị",
+};
+
+export const ACCOUNT_STATUS = {
+  ACTIVE: { label: "Hoạt động", tone: "success" },
+  LOCKED: { label: "Đã khóa", tone: "danger" },
+};

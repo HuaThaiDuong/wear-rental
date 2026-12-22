@@ -8,6 +8,9 @@ import HomePage from "./pages/HomePage.jsx";
 import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
 import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
+import AccountListPage from "./pages/admin/AccountListPage.jsx";
+import AccountDetailPage from "./pages/admin/AccountDetailPage.jsx";
+import SettingsPage from "./pages/admin/SettingsPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
 import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
@@ -119,6 +122,9 @@ export default function App() {
           <Route element={<RequireRole roles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardLayout />}>
               <Route index element={<AdminHomePage />} />
+              <Route path="accounts" element={<AccountListPage />} />
+              <Route path="accounts/:id" element={<AccountDetailPage />} />
+              <Route path="settings" element={<SettingsPage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

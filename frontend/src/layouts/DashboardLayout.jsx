@@ -6,6 +6,19 @@ import "../styles/dashboard.css";
 const ICONS = {
   chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+    </>
+  ),
   out: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   ext: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
 };
@@ -34,6 +47,8 @@ export default function DashboardLayout() {
           title: "Quản trị",
           items: [
             { to: "/admin", label: "Tổng quan", icon: "chart", end: true },
+            { to: "/admin/accounts", label: "Tài khoản", icon: "users" },
+            { to: "/admin/settings", label: "Cài đặt", icon: "settings" },
             { to: "/admin/catalog", label: "Danh mục & dịp", icon: "list" },
           ],
         },
@@ -74,6 +89,15 @@ export default function DashboardLayout() {
   } else if (pathname === "/staff") {
     crumbGroup = "Vận hành";
     crumbTitle = isAdmin ? "Khu nhân viên" : "Tổng quan";
+  } else if (pathname === "/admin/accounts") {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Tài khoản";
+  } else if (/^\/admin\/accounts\/[^/]+$/.test(pathname)) {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Chi tiết tài khoản";
+  } else if (pathname === "/admin/settings") {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Cài đặt";
   } else if (pathname === "/admin/catalog") {
     crumbGroup = "Quản trị";
     crumbTitle = "Danh mục & dịp";
