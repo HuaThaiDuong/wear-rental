@@ -49,6 +49,39 @@ public class RentalPolicies {
         return get("BOOKING_WINDOW_DAYS");
     }
 
+    public int lateFeePercentPerDay() {
+        return get("LATE_FEE_PERCENT_PER_DAY");
+    }
+
+    public int lostFeePercent() {
+        return get("LOST_FEE_PERCENT");
+    }
+
+    public int maxDamageFeePercent() {
+        return get("MAX_DAMAGE_FEE_PERCENT");
+    }
+
+    public int noShowFeePercent() {
+        return get("NO_SHOW_FEE_PERCENT");
+    }
+
+    public int codPickupGraceDays() {
+        return get("COD_PICKUP_GRACE_DAYS");
+    }
+
+    public int maxPendingOrders() {
+        return get("MAX_PENDING_ORDERS");
+    }
+
+    /** 0: cửa hàng tắt thanh toán khi nhận đồ. */
+    public int maxCodOrders() {
+        return get("MAX_COD_ORDERS");
+    }
+
+    public int returnReminderDays() {
+        return get("RETURN_REMINDER_DAYS");
+    }
+
     private int get(String code) {
         return rentalPolicyRepository.findById(code)
                 .map(p -> Math.toIntExact(p.getValue()))

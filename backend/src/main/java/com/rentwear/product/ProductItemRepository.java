@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+
+import jakarta.persistence.LockModeType;
 
 public interface ProductItemRepository extends JpaRepository<ProductItem, Long> {
     List<ProductItem> findByProductIdInAndStatusNot(Collection<Long> productIds, ProductItemStatus status);
@@ -16,4 +19,8 @@ public interface ProductItemRepository extends JpaRepository<ProductItem, Long> 
     long countByProductIdAndSize(Long productId, ProductSize size);
 
     boolean existsByCode(String code);
+
+    // Khóa bộ đồ để đổi trạng thái. Thứ tự khóa toàn hệ thống: đơn trước (id tăng dần), bộ đồ sau
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ProductItem> findWithLockById(Long id);
 }

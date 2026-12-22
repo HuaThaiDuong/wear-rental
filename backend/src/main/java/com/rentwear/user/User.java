@@ -2,6 +2,8 @@ package com.rentwear.user;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,8 +15,11 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+// DynamicUpdate: chỉ ghi cột thật sự đổi, để sửa hồ sơ không ghi đè status/token_version vừa bị admin đổi
+// ở transaction khác
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 @Getter
 @Setter
 public class User {
@@ -61,6 +66,24 @@ public class User {
 
     @Column(name = "hip_cm")
     private Integer hipCm;
+
+    // Claim "ver" của JWT phải bằng số này; tăng lên là mọi token cũ hết hiệu lực. Chỉ đổi qua TokenVersionService.bump
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
+    // Đang dùng mật khẩu tạm do admin cấp
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
+    @Column(name = "locked_reason", length = 255)
+    private String lockedReason;
+
+    @Column(name = "locked_at")
+    private Instant lockedAt;
+
+    // Ghi chú nội bộ về khách, không trả ra API của khách
+    @Column(name = "staff_note", length = 1000)
+    private String staffNote;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
