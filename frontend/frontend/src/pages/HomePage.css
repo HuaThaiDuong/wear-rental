@@ -1,0 +1,474 @@
+/* =========================================================
+   home.css – chỉ dùng cho trang chủ (index.html)
+   ========================================================= */
+/* Rộng hết phần bên phải thanh icon (tới màn 1920px) */
+.home {
+    max-width: 1824px;
+    margin: 0 auto;
+    padding: 24px 24px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+/* ---------- Banner (components/home/) ---------- */
+.banner {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 100%;
+    padding: 32px 64px;
+    border-radius: 24px;
+    color: #fff;
+    overflow: hidden;
+}
+
+.banner__text {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.banner h2 {
+    max-width: 680px;
+    font-size: clamp(30px, 3.4vw, 56px);
+    font-weight: 700;
+    line-height: 1.18;
+    letter-spacing: -0.5px;
+    text-wrap: balance;
+}
+
+.banner p {
+    display: -webkit-box;
+    max-width: 440px;
+    margin: 14px 0 26px;
+    overflow: hidden;
+    font-size: 17px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.banner__cta {
+    display: inline-block;
+    padding: 9px 22px;
+    border: 1.5px solid #fff;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+
+.banner__cta:hover {
+    background: #fff;
+    color: var(--green-900);
+}
+
+/* Ảnh phủ kín banner, nằm dưới chữ. Chưa có ảnh: icon mờ bên phải trên nền gradient */
+.banner__media {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    display: grid;
+    place-items: center end;
+    padding-right: 8%;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.banner__media:has(img) {
+    padding: 0;
+}
+
+/* Lớp phủ xanh đậm để chữ trắng đọc rõ trên mọi ảnh */
+.banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(5, 32, 8, 0.66) 0%, rgba(5, 32, 8, 0.4) 28%, rgba(5, 32, 8, 0) 52%);
+}
+
+.banner__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.hero__frame {
+    position: relative;
+}
+
+.hero__track {
+    display: flex;
+    /* Theo cả bề ngang lẫn chiều cao màn hình: thanh tìm kiếm vẫn nằm trong màn hình đầu */
+    height: clamp(400px, min(32vw, 62vh), 620px);
+    border-radius: 24px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.hero__track::-webkit-scrollbar {
+    display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .hero__track {
+        scroll-behavior: smooth;
+    }
+}
+
+.hero__slide {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+.hero__arrow {
+    position: absolute;
+    top: 50%;
+    left: -20px;
+    width: 40px;
+    height: 40px;
+    padding-bottom: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 2px 10px rgba(9, 62, 6, 0.2);
+    color: var(--green-900);
+    font-size: 26px;
+    line-height: 1;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.hero__arrow--next {
+    left: auto;
+    right: -20px;
+}
+
+.hero__arrow:hover {
+    background: var(--green-50);
+}
+
+.hero__dots {
+    display: flex;
+    margin-top: 6px;
+}
+
+/* Vùng bấm cao 24px, phần nhìn thấy là thanh 8px ở giữa */
+.hero__dot {
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.hero__dot::before {
+    content: "";
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #bcc4b9;
+    transition: width 0.2s, background 0.2s;
+}
+
+.hero__dot[aria-current="true"]::before {
+    width: 32px;
+    background: var(--green-700);
+}
+
+.sub-banners {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.banner--small {
+    align-items: flex-end;
+    min-height: clamp(260px, 17vw, 330px);
+    padding: 24px 28px;
+    border-radius: 18px;
+}
+
+.banner--small::before {
+    background: linear-gradient(20deg, rgba(5, 32, 8, 0.85) 0%, rgba(5, 32, 8, 0.45) 38%, rgba(5, 32, 8, 0) 66%);
+}
+
+.banner--small h2 {
+    font-size: 24px;
+    letter-spacing: -0.2px;
+}
+
+.banner--small p {
+    max-width: 235px;
+    margin: 6px 0 14px;
+    font-size: 14px;
+}
+
+.banner--small .banner__cta {
+    padding: 6px 16px;
+    font-size: 13px;
+}
+
+/* ---------- Tìm kiếm ---------- */
+.home__title {
+    font-size: clamp(24px, 4vw, 38px);
+    font-weight: 700;
+    color: var(--green-900);
+    letter-spacing: -0.5px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    max-width: 1320px;
+    margin: 0 auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 8px 8px 0;
+}
+
+.search__field {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 24px;
+    flex: 1;
+    min-width: 0;
+}
+
+.search__field+.search__field {
+    border-left: 1px solid var(--border);
+}
+
+.search__field--wide {
+    flex: 1.7;
+}
+
+.search__field label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--green-900);
+}
+
+.search__field input {
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 15px;
+    padding: 2px 0;
+    width: 100%;
+}
+
+.search__field input::placeholder {
+    color: #8a8f88;
+}
+
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 50px;
+    padding: 0 30px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--green-700);
+    color: #fff;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-primary:hover {
+    background: #356d33;
+}
+
+.status-text {
+    font-size: 14px;
+    color: var(--muted);
+    padding: 12px 0;
+}
+
+/* ---------- Sản phẩm ---------- */
+.section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.section-head h2 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--green-900);
+    letter-spacing: -0.3px;
+}
+
+.pill {
+    flex: none;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--green-50);
+    color: var(--green-900);
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.pill:hover {
+    background: #e0eedd;
+}
+
+/* ---------- Quy trình thuê ---------- */
+.steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 12px;
+}
+
+.step {
+    display: flex;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 20px 24px;
+}
+
+.step__num {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--green-700);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+}
+
+.step h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--green-900);
+    margin-bottom: 2px;
+}
+
+.step p {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+    .sub-banners {
+        grid-template-columns: 1fr;
+    }
+
+    .banner--small {
+        min-height: 230px;
+    }
+
+    .steps {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .search {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 8px;
+    }
+
+    .search__field {
+        padding: 10px 12px;
+    }
+
+    .search__field+.search__field {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+    }
+
+    .btn-primary {
+        margin-top: 6px;
+    }
+
+    .section-head h2 {
+        font-size: 20px;
+    }
+
+    .products {
+        gap: 10px;
+    }
+}
+
+/* Điện thoại: vuốt thay cho nút, chữ và khung ảnh thu nhỏ */
+@media (max-width: 767.98px) {
+    .home {
+        padding: 16px 16px 48px;
+        gap: 24px;
+    }
+
+    .hero__arrow {
+        display: none;
+    }
+
+    .hero__track {
+        height: 420px;
+        border-radius: 18px;
+    }
+
+    .banner {
+        align-items: flex-end;
+        padding: 20px;
+        border-radius: 18px;
+    }
+
+    .banner::before {
+        background: linear-gradient(0deg, rgba(5, 32, 8, 0.85) 0%, rgba(5, 32, 8, 0.45) 36%, rgba(5, 32, 8, 0) 68%);
+    }
+
+    .banner h2 {
+        font-size: 24px;
+        letter-spacing: -0.2px;
+    }
+
+    .banner--small h2 {
+        font-size: 21px;
+    }
+
+    .banner--small p {
+        max-width: 200px;
+    }
+
+    .banner p {
+        margin: 6px 0 14px;
+        font-size: 14px;
+    }
+
+    .banner__cta {
+        padding: 6px 14px;
+        font-size: 12.5px;
+    }
+}
+
+/* Cảm ứng cỡ lớn (máy tính bảng) cũng vuốt */
+@media (hover: none) {
+    .hero__arrow {
+        display: none;
+    }
+}
