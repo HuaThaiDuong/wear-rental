@@ -1,15 +1,15 @@
 /* Trang danh sách sản phẩm (/products) — products-4 */
 
 .products-page {
-  /* + 48px lề hai bên: nội dung vẫn rộng 1120px ở màn lớn, màn hẹp không dính vào thanh icon */
-  max-width: calc(var(--container) + 48px);
-  padding: 28px 24px 64px;
+  max-width: 1824px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
   min-height: 62vh;
 }
 
 .products-layout {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -418,10 +418,18 @@
 }
 
 /* ---------- Responsive ---------- */
-/* Mốc đã cộng 96px của thanh icon và 48px lề hai bên */
-@media (max-width: 1204px) and (min-width: 768px) {
-  .products-grid.grid-4 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .filter-drawer {
+    position: sticky;
+    top: calc(var(--header-h) + 16px);
+    max-height: calc(100vh - var(--header-h) - 32px);
+    overflow-y: auto;
   }
 }
 
@@ -450,7 +458,7 @@
     display: none;
   }
 
-  .products-grid.grid-4 {
+  .products-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
