@@ -12,5 +12,6 @@ public record UserResponse(
         String address,
         Role role,
         MeasurementsDto measurements,
-        Instant createdAt) {
+        Instant createdAt,
+        boolean mustChangePassword) {
 }

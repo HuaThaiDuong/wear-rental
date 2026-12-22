@@ -15,12 +15,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 @WebMvcTest(value = PolicyController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class PolicyControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private PolicyService policyService;

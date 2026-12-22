@@ -1,10 +1,12 @@
 package com.rentwear.rental;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 import com.rentwear.product.Product;
 import com.rentwear.product.ProductItem;
 import com.rentwear.product.ProductSize;
+import com.rentwear.user.User;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -77,4 +79,28 @@ public class RentalOrderItem {
     // Khởi tạo sẵn: Hibernate chèn mọi cột, không dùng DEFAULT của DB
     @Column(nullable = false)
     private Boolean active = true;
+
+    // Trả đồ & kiểm tra (V21); NULL: chưa trả
+    @Column(name = "returned_at")
+    private Instant returnedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "return_condition", length = 10)
+    private ReturnCondition returnCondition;
+
+    @Column(name = "late_days")
+    private Integer lateDays;
+
+    @Column(name = "late_fee")
+    private Long lateFee;
+
+    @Column(name = "damage_fee")
+    private Long damageFee;
+
+    @Column(name = "inspection_note", length = 500)
+    private String inspectionNote;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "inspected_by")
+    private User inspectedBy;
 }

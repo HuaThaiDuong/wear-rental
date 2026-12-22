@@ -52,7 +52,8 @@ public class StaffOrderController {
     }
 
     @PostMapping("/{id}/cancel")
-    public StaffOrderDetail cancel(@PathVariable Long id, @Valid @RequestBody StaffCancelRequest req) {
-        return service.cancel(id, req.reason());
+    public StaffOrderDetail cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+            @Valid @RequestBody StaffCancelRequest req) {
+        return service.cancel(id, Long.valueOf(jwt.getSubject()), req.reason());
     }
 }

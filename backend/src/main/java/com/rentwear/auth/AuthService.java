@@ -61,7 +61,8 @@ public class AuthService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private AuthResponse toAuthResponse(User user) {
+    /** Token mới kèm thông tin user; UserService dùng lại khi đổi mật khẩu. */
+    public AuthResponse toAuthResponse(User user) {
         return new AuthResponse(tokenService.createToken(user), "Bearer", tokenService.expiresInSeconds(),
                 UserService.toResponse(user));
     }

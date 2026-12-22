@@ -29,6 +29,7 @@ import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentRepository;
 import com.rentwear.payment.PaymentStatus;
 import com.rentwear.payment.PaymentType;
@@ -49,6 +50,8 @@ import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItem;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
+import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.rental.order.dto.CheckoutRequest;
 import com.rentwear.rental.order.dto.OrderDto;
 import com.rentwear.store.Store;
@@ -69,6 +72,7 @@ class OrderServiceTest {
     private final AvailabilityService availability = mock();
     private final OrderExpiryService expiry = mock();
     private final RentalPolicies policies = mock();
+    private final OrderEventService events = mock();
     private final OrderService service;
     private final Product vest = new Product();
 
@@ -79,7 +83,7 @@ class OrderServiceTest {
                 cancellation);
         service = new OrderService(orderRepository, cartItemRepository, storeRepository, paymentRepository,
                 availability, new RentalDates(clock, policies), policies, expiry, cancellation, mapper,
-                mock(CartService.class), clock);
+                mock(CartService.class), events, clock);
     }
 
     @BeforeEach
@@ -91,6 +95,8 @@ class OrderServiceTest {
         given(policies.holdMinutes()).willReturn(15);
         given(policies.freeCancelHours()).willReturn(48);
         given(policies.cancelFeePercent()).willReturn(30);
+        given(policies.maxPendingOrders()).willReturn(3);
+        given(policies.maxCodOrders()).willReturn(2);
         vest.setId(4L);
         vest.setName("Vest nam 6 cúc dáng ôm");
         vest.setSlug("vest-nam-6-cuc-dang-om");
@@ -231,6 +237,7 @@ class OrderServiceTest {
             assertThat(i.getProductName()).isEqualTo("Vest nam 6 cúc dáng ôm");
         });
         verify(cartItemRepository).deleteAll(List.of(cartLine));
+        verify(events).log(123L, OrderEventType.CREATED, "Khách đặt online", null);
 
         assertThat(dto.code()).isEqualTo("RW000123");
         assertThat(dto.canPay()).isTrue();
@@ -278,6 +285,8 @@ class OrderServiceTest {
         assertThat(refund.getValue().getMethod()).isEqualTo(PaymentMethod.BANK_TRANSFER);
         assertThat(refund.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(refund.getValue().getAmount()).isEqualTo(4_800_000L);
+        assertThat(refund.getValue().getPurpose()).isEqualTo(PaymentPurpose.CANCEL_REFUND);
+        verify(events).log(123L, OrderEventType.CANCELLED, "Khách hủy đơn: Đổi lịch cưới", null);
     }
 
     @Test
@@ -290,6 +299,7 @@ class OrderServiceTest {
 
         assertThat(dto.cancelFee()).isEqualTo(540_000L);
         assertThat(dto.refundAmount()).isEqualTo(4_260_000L);
+        verify(events).log(123L, OrderEventType.CANCELLED, "Khách hủy đơn (phí hủy 540.000đ)", null);
     }
 
     @Test
@@ -318,7 +328,9 @@ class OrderServiceTest {
     void cancel_staffWaivesFee_evenOnStartDay() {
         RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-16"));
 
-        service.cancel(o, CancelledBy.STAFF, "Khách gọi điện báo hủy", true);
+        service.cancel(o, CancelledBy.STAFF, "Khách gọi điện báo hủy", true, 2L);
+
+        verify(events).log(123L, OrderEventType.CANCELLED, "Nhân viên hủy đơn: Khách gọi điện báo hủy", 2L);
 
         assertThat(o.getCancelFee()).isZero();
         assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
@@ -367,10 +379,12 @@ class OrderServiceTest {
         verify(paymentRepository).save(saved.capture());
         Payment cash = saved.getValue();
         assertThat(cash.getType()).isEqualTo(PaymentType.CHARGE);
+        assertThat(cash.getPurpose()).isEqualTo(PaymentPurpose.RENTAL);
         assertThat(cash.getMethod()).isEqualTo(PaymentMethod.CASH);
         assertThat(cash.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(cash.getAmount()).isEqualTo(4_800_000L);
         assertThat(cash.getNote()).isEqualTo("Thanh toán khi nhận đồ");
+        verify(events).log(123L, OrderEventType.PAY_ON_PICKUP, "Khách chọn thanh toán khi nhận đồ", null);
         assertThat(vest.getRentCount()).isEqualTo(6);
 
         // Bấm đúp: lần hai không tạo thêm gì
@@ -404,6 +418,27 @@ class OrderServiceTest {
                         + "trước khi chọn trả khi nhận đồ");
         assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
         verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void payOnPickup_policyZero_storeTurnedCodOff() {
+        RentalOrder o = payable();
+        given(policies.maxCodOrders()).willReturn(0);
+
+        assertThatThrownBy(() -> service.payOnPickup(USER, 123L))
+                .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT)
+                .hasFieldOrPropertyWithValue("code", "TOO_MANY_PAY_ON_PICKUP")
+                .hasMessage("Cửa hàng tạm ngừng nhận thanh toán khi nhận đồ");
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
+    }
+
+    @Test
+    void checkout_pendingLimitComesFromPolicy() {
+        given(policies.maxPendingOrders()).willReturn(1);
+        given(orderRepository.countByUserIdAndStatus(USER, RentalOrderStatus.PENDING_PAYMENT)).willReturn(1L);
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("code", "TOO_MANY_PENDING");
     }
 
     @Test
@@ -450,7 +485,7 @@ class OrderServiceTest {
         Payment cash = pending(PaymentMethod.CASH);
         RentalOrder o = unpaidPickup(LocalDate.parse("2026-12-16"), cash);
 
-        service.cancel(o, CancelledBy.STAFF, "Khách không tới", true);
+        service.cancel(o, CancelledBy.STAFF, "Khách không tới", true, 2L);
 
         assertThat(o.getCancelFee()).isZero();
         assertThat(o.getRefundAmount()).isZero();

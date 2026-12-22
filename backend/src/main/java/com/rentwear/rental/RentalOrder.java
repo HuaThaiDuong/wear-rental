@@ -8,6 +8,7 @@ import java.util.List;
 import org.hibernate.annotations.BatchSize;
 
 import com.rentwear.store.Store;
+import com.rentwear.user.User;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -113,6 +114,44 @@ public class RentalOrder {
 
     @Column(name = "refund_amount")
     private Long refundAmount;
+
+    // Nhân viên tạo đơn tại quầy; NULL: khách đặt online
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
+
+    @Column(name = "picked_up_at")
+    private Instant pickedUpAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "picked_up_by")
+    private User pickedUpBy;
+
+    // Lúc trả đủ mọi bộ
+    @Column(name = "returned_at")
+    private Instant returnedAt;
+
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
+    // Job đánh dấu: ngày đầu tiên bị trễ
+    @Column(name = "overdue_since")
+    private LocalDate overdueSince;
+
+    // Quyết toán khi bộ cuối cùng được trả (contract Iter3 3.5); NULL: chưa quyết toán
+    @Column(name = "late_fee")
+    private Long lateFee;
+
+    @Column(name = "damage_fee")
+    private Long damageFee;
+
+    // Cọc hoàn lại sau khi trừ phí
+    @Column(name = "deposit_refund")
+    private Long depositRefund;
+
+    // Phí vượt cọc, khách trả thêm
+    @Column(name = "extra_charge")
+    private Long extraCharge;
 
     // Service gán Instant.now(clock) khi thêm (createdAt, updatedAt) và khi sửa (updatedAt)
     @Column(name = "created_at", nullable = false, updatable = false)

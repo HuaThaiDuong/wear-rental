@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.common.ApiException;
+import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 import com.rentwear.user.UserStatus;
@@ -37,13 +38,16 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenVersionService tokenVersions;
     private final String frontendUrl;
 
     public PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-            PasswordEncoder passwordEncoder, @Value("${app.frontend-url}") String frontendUrl) {
+            PasswordEncoder passwordEncoder, TokenVersionService tokenVersions,
+            @Value("${app.frontend-url}") String frontendUrl) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenVersions = tokenVersions;
         this.frontendUrl = frontendUrl;
     }
 
@@ -63,8 +67,10 @@ public class PasswordResetService {
         User user = userRepository.findById(resetToken.getUserId())
                 .orElseThrow(PasswordResetService::invalidToken);
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setMustChangePassword(false);
         user.setUpdatedAt(now);
         resetToken.setUsedAt(now);
+        tokenVersions.bump(user.getId());
     }
 
     private void createResetLink(User user) {

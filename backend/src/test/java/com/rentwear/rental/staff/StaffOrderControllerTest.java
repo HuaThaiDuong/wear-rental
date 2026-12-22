@@ -28,12 +28,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.rentwear.common.PageResponse;
 import com.rentwear.rental.staff.dto.ConfirmPaymentRequest;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 @WebMvcTest(value = StaffOrderController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class StaffOrderControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private StaffOrderService service;
@@ -95,6 +99,6 @@ class StaffOrderControllerTest {
         mockMvc.perform(post("/api/staff/orders/5/cancel").with(as("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" Khách báo hủy \"}"))
                 .andExpect(status().isOk());
-        verify(service).cancel(5L, "Khách báo hủy");
+        verify(service).cancel(5L, 2L, "Khách báo hủy");
     }
 }

@@ -40,6 +40,11 @@ public class Payment {
     @Column(nullable = false, length = 10)
     private PaymentType type = PaymentType.CHARGE;
 
+    // Không khởi tạo sẵn: mọi chỗ tạo Payment phải tự gán. DB có CHECK purpose hợp với type
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentPurpose purpose;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PaymentMethod method;
@@ -95,6 +100,11 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
+
+    // Người bấm "đã hoàn/đã thu" ở Payment List, hoặc nhân viên quyết toán ngay tại quầy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "processed_by")
+    private User processedBy;
 
     // Service gán Instant.now(clock) khi thêm
     @Column(name = "created_at", nullable = false, updatable = false)
