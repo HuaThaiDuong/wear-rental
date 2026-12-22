@@ -1,8 +1,14 @@
 package com.rentwear.rental.order.dto;
 
-import com.rentwear.product.ProductSize;
+import java.time.Instant;
 
-/** Một bộ trong đơn (contract 4). productName là tên lúc đặt; thumbnailUrl là ảnh chính hiện tại (có thể null). */
+import com.rentwear.product.ProductSize;
+import com.rentwear.rental.ReturnCondition;
+
+/**
+ * Một bộ trong đơn (contract 4). productName là tên lúc đặt; thumbnailUrl là ảnh chính hiện tại (có thể null).
+ * returnedAt → inspectionNote: kết quả trả đồ (contract Iter3 4.1), null khi chưa trả.
+ */
 public record OrderItemDto(
         Long id,
         Long productId,
@@ -13,5 +19,11 @@ public record OrderItemDto(
         String color,
         Long pricePerDay,
         Long depositAmount,
-        Long rentalFee) {
+        Long rentalFee,
+        Instant returnedAt,
+        ReturnCondition returnCondition,
+        Integer lateDays,
+        Long lateFee,
+        Long damageFee,
+        String inspectionNote) {
 }

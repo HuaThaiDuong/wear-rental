@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 
 class ReturnFeesTest {
@@ -39,6 +41,17 @@ class ReturnFeesTest {
     void twoDaysLate_acrossNewYear() {
         assertThat(fees.lateDays(END, LocalDate.parse("2027-01-01"))).isEqualTo(2);
         assertThat(fees.lateFee(300_000, 2)).isEqualTo(300_000);
+    }
+
+    @Test
+    void orderLateDays_onlyWhilePickedUp() {
+        RentalOrder order = new RentalOrder();
+        order.setEndDate(END);
+        order.setStatus(RentalOrderStatus.PICKED_UP);
+        assertThat(ReturnFees.lateDays(order, END)).isZero();
+        assertThat(ReturnFees.lateDays(order, END.plusDays(3))).isEqualTo(3);
+        order.setStatus(RentalOrderStatus.RETURNED);
+        assertThat(ReturnFees.lateDays(order, END.plusDays(3))).isZero();
     }
 
     @Test

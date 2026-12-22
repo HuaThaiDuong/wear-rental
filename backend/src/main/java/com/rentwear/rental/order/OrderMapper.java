@@ -1,8 +1,10 @@
 package com.rentwear.rental.order;
 
+import static com.rentwear.config.TimeConfig.VIETNAM;
 import static java.util.stream.Collectors.toMap;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -17,6 +19,7 @@ import com.rentwear.rental.OrderCodes;
 import com.rentwear.rental.RentalOrder;
 import com.rentwear.rental.RentalOrderItem;
 import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.rental.ops.ReturnFees;
 import com.rentwear.rental.order.dto.OrderDto;
 import com.rentwear.rental.order.dto.OrderItemDto;
 import com.rentwear.rental.order.dto.OrderSummaryDto;
@@ -58,11 +61,13 @@ public class OrderMapper {
         Long productId = i.getProduct().getId();
         return new OrderItemDto(i.getId(), productId, i.getProduct().getSlug(), i.getProductName(),
                 thumbnails.get(productId), i.getSize(), i.getColor(), i.getPricePerDay(), i.getDepositAmount(),
-                i.getRentalFee());
+                i.getRentalFee(), i.getReturnedAt(), i.getReturnCondition(), i.getLateDays(), i.getLateFee(),
+                i.getDamageFee(), i.getInspectionNote());
     }
 
     public OrderDto toDto(RentalOrder o, Instant now) {
         List<RentalOrderItem> items = sortedItems(o);
+        int lateDays = ReturnFees.lateDays(o, LocalDate.ofInstant(now, VIETNAM));
         Map<Long, String> thumbs = thumbnails(items.stream().map(i -> i.getProduct().getId()).distinct().toList());
         return new OrderDto(o.getId(), OrderCodes.format(o.getId()), o.getStatus(), o.getChannel(),
                 StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
@@ -70,6 +75,8 @@ public class OrderMapper {
                 o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
                 o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt(),
                 o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
+                o.getPickedUpAt(), o.getReturnedAt(), o.getCompletedAt(), lateDays > 0, lateDays,
+                o.getLateFee(), o.getDamageFee(), o.getDepositRefund(), o.getExtraCharge(),
                 items.stream().map(i -> toItemDto(i, thumbs)).toList(),
                 canPay(o, now), cancellationPolicy.preview(o, now));
     }

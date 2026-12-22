@@ -3,6 +3,7 @@ package com.rentwear.rental.ops;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -47,8 +48,22 @@ public class ItemReassignService {
     private final OrderEventService events;
 
     /**
+     * Khóa trước mọi đơn sắp bị đổi của nhiều bộ, id tăng dần. Gọi khi cần đổi trạng thái nhiều bộ trong một transaction,
+     * trước khi khóa bộ đầu tiên: nếu không, bộ thứ nhất đã khóa rồi mới khóa đơn của bộ thứ hai, dễ deadlock với giao đồ.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUpcomingOrders(Collection<Long> itemIds) {
+        LocalDate today = rentalDates.today();
+        itemIds.stream()
+                .flatMap(id -> orderItemRepository.findUpcomingOrderIds(id, today, MOVABLE).stream())
+                .distinct().sorted()
+                .forEach(orderRepository::findWithLockById);
+    }
+
+    /**
      * Tự khóa theo đúng thứ tự (các đơn bị ảnh hưởng theo id tăng dần → bộ đồ), đổi trạng thái bộ (REPAIR/RETIRED)
-     * rồi đổi các đơn sắp tới. Gọi trong transaction của người gọi; người gọi không khóa bộ đồ trước.
+     * rồi đổi các đơn sắp tới. Gọi trong transaction của người gọi; người gọi không khóa bộ đồ trước
+     * (đổi nhiều bộ: gọi lockUpcomingOrders trước).
      * Dòng không đổi được giữ nguyên bộ cũ, nằm trong failed. Bộ thay thế vừa bị đơn khác giữ → 409 SWAP_UNAVAILABLE,
      * cả transaction bị hủy, người gọi thử lại.
      */
