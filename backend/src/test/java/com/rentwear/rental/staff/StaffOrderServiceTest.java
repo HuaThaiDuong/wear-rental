@@ -23,11 +23,15 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
+import com.rentwear.job.JobRunner;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -78,8 +82,10 @@ class StaffOrderServiceTest {
     private final PaymentRepository paymentRepository = mock();
     private final AvailabilityService availability = mock();
     private final OrderExpiryService expiry = mock();
+    private final JobRunner jobRunner = mock();
     private final UserRepository userRepository = mock();
     private final EntityManager em = mock();
+    private final PlatformTransactionManager txManager = mock();
     @SuppressWarnings("unchecked")
     private final TypedQuery<Payment> paymentQuery = mock();
     @SuppressWarnings("unchecked")
@@ -100,8 +106,8 @@ class StaffOrderServiceTest {
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
                 policies, expiry, cancellation, mapper, mock(CartService.class),
                 mock(OrderEventService.class), clock);
-        service = new StaffOrderService(orderRepository, userRepository, orderService, mapper, expiry,
-                new TransactionTemplate(mock(PlatformTransactionManager.class)), em, clock);
+        service = new StaffOrderService(orderRepository, userRepository, orderService, mapper, expiry, jobRunner,
+                new TransactionTemplate(txManager), em, clock);
     }
 
     @BeforeEach
@@ -393,5 +399,19 @@ class StaffOrderServiceTest {
         assertThatThrownBy(() -> service.list(null, "PAID", null, null, "newest", 1, 20))
                 .hasFieldOrPropertyWithValue("code", "BAD_REQUEST");
         verify(expiry, never()).expireOverdue();
+        verify(jobRunner, never()).runIfStale();
+    }
+
+    /** Job mở transaction riêng cho từng lô: phải chạy trước khi list mở transaction của nó. */
+    @Test
+    void list_runsStaleJobs_beforeOpeningTransaction() {
+        given(orderRepository.findAll(any(Specification.class), any(Pageable.class))).willReturn(Page.empty());
+
+        service.list(null, null, null, null, "newest", 1, 20);
+
+        InOrder calls = inOrder(jobRunner, txManager, orderRepository);
+        calls.verify(jobRunner).runIfStale();
+        calls.verify(txManager).getTransaction(any());
+        calls.verify(orderRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 }

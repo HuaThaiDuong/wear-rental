@@ -111,27 +111,47 @@ public class OrderService {
         }
         // 5
         int days = rentalDates.validate(start, end);
-        for (CartItem l : lines) {
-            if (l.getProduct().getStatus() != ProductStatus.ACTIVE) {
-                throw new ApiException(HttpStatus.CONFLICT, "PRODUCT_UNAVAILABLE",
-                        l.getProduct().getName() + " tạm ngừng cho thuê");
-            }
-        }
-        // 6 + 7: chọn bộ trống, chụp giá hiện tại
-        Instant now = Instant.now(clock);
-        RentalOrder order = new RentalOrder();
+        lines.forEach(l -> requireActive(l.getProduct()));
+        // 6: chọn bộ trống
+        List<Picked> picked = new ArrayList<>();
         for (CartItem l : lines) {
             Product p = l.getProduct();
-            List<ProductItem> picked = availability.pickFreeItems(p.getId(), l.getSize(), l.getColor(), start, end,
+            List<ProductItem> items = availability.pickFreeItems(p.getId(), l.getSize(), l.getColor(), start, end,
                     l.getQuantity());
-            if (picked.size() < l.getQuantity()) {
-                throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE",
-                        p.getName() + " (" + l.getSize() + (l.getColor() == null ? "" : ", " + l.getColor())
-                                + ") chỉ còn " + picked.size() + " bộ trống từ " + start.format(DAY_MONTH)
-                                + " đến " + end.format(DAY_MONTH));
+            if (items.size() < l.getQuantity()) {
+                throw notEnough(p, l.getSize(), l.getColor(), items.size(), start, end);
             }
-            for (ProductItem item : picked) {
-                order.getItems().add(newItem(order, p, item, start, end, days));
+            picked.add(new Picked(p, items));
+        }
+        RentalOrder order = new RentalOrder();
+        order.setUserId(userId);
+        order.setChannel(OrderChannel.ONLINE);
+        order.setCustomerName(req.customerName());
+        order.setCustomerPhone(req.customerPhone());
+        order.setCustomerEmail(email);
+        order.setNote(req.note());
+        // 7 + 8
+        place(order, picked, start, end, days);
+        events.log(order.getId(), OrderEventType.CREATED, "Khách đặt online", null);
+        // 9
+        cartItemRepository.deleteAll(lines);
+        return mapper.toDto(order, order.getCreatedAt());
+    }
+
+    /** Một món của đơn và các bộ đã chọn cho món đó. */
+    public record Picked(Product product, List<ProductItem> items) {
+    }
+
+    /**
+     * Dựng dòng đơn (chụp giá hiện tại), tổng tiền, cửa hàng rồi lưu đơn PENDING_PAYMENT, giữ lịch các bộ đã chọn.
+     * Dùng chung cho đặt online và đơn tại quầy (Iter3 5.4): người gọi điền sẵn khách, kênh, ghi chú, tự ghi event CREATED.
+     * Gọi trong transaction. Bộ vừa bị đơn khác giữ → 409 ITEMS_UNAVAILABLE, transaction hỏng, không chạy thêm SQL.
+     */
+    public void place(RentalOrder order, List<Picked> picked, LocalDate start, LocalDate end, int days) {
+        Instant now = Instant.now(clock);
+        for (Picked p : picked) {
+            for (ProductItem item : p.items()) {
+                order.getItems().add(newItem(order, p.product(), item, start, end, days));
             }
         }
         // Chèn theo id bộ đồ: hai đơn chèn cùng lúc chờ nhau cùng một thứ tự, không deadlock
@@ -141,20 +161,13 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalStateException("Không có cửa hàng ACTIVE để nhận đơn"));
         long rentalFee = order.getItems().stream().mapToLong(RentalOrderItem::getRentalFee).sum();
         long deposit = order.getItems().stream().mapToLong(RentalOrderItem::getDepositAmount).sum();
-        order.setUserId(userId);
         order.setStore(store);
-        order.setChannel(OrderChannel.ONLINE);
-        order.setCustomerName(req.customerName());
-        order.setCustomerPhone(req.customerPhone());
-        order.setCustomerEmail(email);
-        order.setNote(req.note());
         order.setStartDate(start);
         order.setEndDate(end);
         order.setRentalDays(days);
         order.setRentalFee(rentalFee);
         order.setDepositAmount(deposit);
         order.setTotalAmount(rentalFee + deposit);
-        // 8
         order.setStatus(RentalOrderStatus.PENDING_PAYMENT);
         order.setHoldExpiresAt(now.plus(Duration.ofMinutes(policies.holdMinutes())));
         order.setCreatedAt(now);
@@ -169,10 +182,20 @@ public class OrderService {
             }
             throw e;
         }
-        events.log(order.getId(), OrderEventType.CREATED, "Khách đặt online", null);
-        // 9
-        cartItemRepository.deleteAll(lines);
-        return mapper.toDto(order, now);
+    }
+
+    public static void requireActive(Product p) {
+        if (p.getStatus() != ProductStatus.ACTIVE) {
+            throw new ApiException(HttpStatus.CONFLICT, "PRODUCT_UNAVAILABLE", p.getName() + " tạm ngừng cho thuê");
+        }
+    }
+
+    /** 409 khi biến thể chỉ còn free bộ trống, ít hơn số cần. */
+    public static ApiException notEnough(Product p, ProductSize size, String color, int free, LocalDate start,
+            LocalDate end) {
+        return new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE",
+                p.getName() + " (" + size + (color == null ? "" : ", " + color) + ") chỉ còn " + free
+                        + " bộ trống từ " + start.format(DAY_MONTH) + " đến " + end.format(DAY_MONTH));
     }
 
     @Transactional(readOnly = true)
@@ -276,7 +299,6 @@ public class OrderService {
     public void cancel(RentalOrder order, CancelledBy by, String reason, boolean waiveFee, Long actorId) {
         Instant now = Instant.now(clock);
         RentalOrderStatus status = order.getStatus();
-        boolean unpaid = status == RentalOrderStatus.PENDING_PAYMENT || order.isAwaitingPickupPayment();
         long fee;
         long refund;
         if (waiveFee) {
@@ -284,20 +306,38 @@ public class OrderService {
                 throw CancellationPolicy.invalidStatus();
             }
             fee = 0;
-            refund = unpaid ? 0 : order.getTotalAmount();
+            refund = isUnpaid(order) ? 0 : order.getTotalAmount();
         } else {
             CancellationDto c = cancellationPolicy.require(order, now);
             fee = c.cancelFee();
             refund = c.refundAmount();
         }
-        if (status == RentalOrderStatus.CONFIRMED) {
+        release(order, by, reason, fee, refund, OrderEventType.CANCELLED, actorId, now);
+    }
+
+    /**
+     * Job hủy đơn CONFIRMED đã khóa vì khách không tới nhận đồ (contract Iter3 3.7). Phí và số hoàn do người gọi tính:
+     * không xét CancellationPolicy (đã qua ngày nhận) và không miễn phí như nhân viên hủy. Chỉ ghi event NO_SHOW.
+     */
+    public void cancelNoShow(RentalOrder order, String reason, long fee, long refund) {
+        release(order, CancelledBy.SYSTEM, reason, fee, refund, OrderEventType.NO_SHOW, null, Instant.now(clock));
+    }
+
+    private void release(RentalOrder order, CancelledBy by, String reason, long fee, long refund,
+            OrderEventType event, Long actorId, Instant now) {
+        if (order.getStatus() == RentalOrderStatus.CONFIRMED) {
             addRentCount(order, -1);
         }
-        if (unpaid) {
+        if (isUnpaid(order)) {
             // Khách lỡ trả link VNPay cũ sau đó thì markPaid ghi trả thừa
             cancelPendingPayments(order);
         }
-        close(order, by, reason, fee, refund, actorId, now);
+        close(order, by, reason, fee, refund, event, actorId, now);
+    }
+
+    /** Chưa thu đồng nào: đang chờ thanh toán hoặc trả khi nhận đồ. */
+    private static boolean isUnpaid(RentalOrder order) {
+        return order.getStatus() == RentalOrderStatus.PENDING_PAYMENT || order.isAwaitingPickupPayment();
     }
 
     /**
@@ -333,7 +373,8 @@ public class OrderService {
                 && status != RentalOrderStatus.EXPIRED;
         logPaid(orderId, payment, overpaid ? " khi đơn đã " + doneLabel(status) + ", chờ hoàn lại" : "");
         if (taken) {
-            close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), null, now);
+            close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), OrderEventType.CANCELLED,
+                    null, now);
             return order;
         }
         if (order.isAwaitingPickupPayment()) {
@@ -387,8 +428,8 @@ public class OrderService {
     }
 
     /** Đơn → CANCELLED, nhả lịch mọi bộ; refund > 0 thì thêm dòng REFUND PENDING. */
-    private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund, Long actorId,
-            Instant now) {
+    private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund,
+            OrderEventType event, Long actorId, Instant now) {
         order.setStatus(RentalOrderStatus.CANCELLED);
         order.setCancelledAt(now);
         order.setCancelledBy(by);
@@ -405,7 +446,7 @@ public class OrderService {
             case STAFF -> "Nhân viên hủy đơn";
             case SYSTEM -> "Hệ thống hủy đơn";
         };
-        events.log(order.getId(), OrderEventType.CANCELLED, who + (reason == null ? "" : ": " + reason)
+        events.log(order.getId(), event, who + (reason == null ? "" : ": " + reason)
                 + (fee > 0 ? " (phí hủy " + OrderEventService.vnd(fee) + ")" : ""), actorId);
     }
 

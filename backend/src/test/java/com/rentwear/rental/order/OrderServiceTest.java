@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -336,6 +337,50 @@ class OrderServiceTest {
         assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
         assertThat(o.getCancelledBy()).isEqualTo(CancelledBy.STAFF);
         assertThat(vest.getRentCount()).isEqualTo(4);
+    }
+
+    /** Quá ngày trả, CancellationPolicy không cho hủy nữa; phí và số hoàn lấy đúng số người gọi đưa vào. */
+    @Test
+    void cancelNoShow_paid_givenFee_refundRest_onlyNoShowEvent() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-10"));
+        o.setPaidAt(NOW.minusSeconds(3600));
+
+        service.cancelNoShow(o, "Khách không tới nhận đồ", 1_800_000, 3_000_000);
+
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(o.getCancelledBy()).isEqualTo(CancelledBy.SYSTEM);
+        assertThat(o.getCancelReason()).isEqualTo("Khách không tới nhận đồ");
+        assertThat(o.getCancelFee()).isEqualTo(1_800_000L);
+        assertThat(o.getRefundAmount()).isEqualTo(3_000_000L);
+        assertThat(o.getItems()).allSatisfy(i -> assertThat(i.getActive()).isFalse());
+        assertThat(vest.getRentCount()).isEqualTo(4);
+        ArgumentCaptor<Payment> refund = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(refund.capture());
+        assertThat(refund.getValue().getAmount()).isEqualTo(3_000_000L);
+        assertThat(refund.getValue().getPurpose()).isEqualTo(PaymentPurpose.CANCEL_REFUND);
+        assertThat(refund.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(events).log(123L, OrderEventType.NO_SHOW,
+                "Hệ thống hủy đơn: Khách không tới nhận đồ (phí hủy 1.800.000đ)", null);
+        verifyNoMoreInteractions(events);
+    }
+
+    @Test
+    void cancelNoShow_unpaidCod_cashCancelled_noRefund() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-15"));
+        o.setPayOnPickup(true);
+        Payment cash = pending(PaymentMethod.CASH);
+        given(paymentRepository.findByOrderIdAndStatus(123L, PaymentStatus.PENDING)).willReturn(List.of(cash));
+
+        service.cancelNoShow(o, "Khách không tới nhận đồ (trả khi nhận)", 0, 0);
+
+        assertThat(cash.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
+        assertThat(o.getRefundAmount()).isZero();
+        assertThat(vest.getRentCount()).isEqualTo(4);
+        verify(paymentRepository, never()).save(any());
+        verify(events).log(123L, OrderEventType.NO_SHOW,
+                "Hệ thống hủy đơn: Khách không tới nhận đồ (trả khi nhận)", null);
+        verifyNoMoreInteractions(events);
     }
 
     private RentalOrder payable() {

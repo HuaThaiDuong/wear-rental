@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
  * và chạy thêm mỗi 60 giây.
  * Bean riêng + REQUIRES_NEW: gọi được từ service readOnly, và commit ngay trước khi service gọi đọc lịch.
  * Gọi trước khi khóa đơn: đơn đang bị khóa sẽ bị bỏ qua (xem findIdsByStatusAndHoldExpiresAtBefore).
+ * Trả số đơn vừa hết hạn (job EXPIRE_PENDING ghi vào nhật ký).
  */
 @Service
 @RequiredArgsConstructor
@@ -38,17 +39,18 @@ public class OrderExpiryService {
 
     @Scheduled(fixedDelay = 60_000)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void expireOverdue() {
+    public int expireOverdue() {
         Instant now = Instant.now(clock);
         List<Long> ids = rentalOrderRepository.findIdsByStatusAndHoldExpiresAtBefore(
                 RentalOrderStatus.PENDING_PAYMENT, now);
         if (ids.isEmpty()) {
-            return;
+            return 0;
         }
         rentalOrderRepository.expireByIds(ids, now);
         rentalOrderItemRepository.deactivateByOrderIds(ids);
         paymentRepository.expirePendingByOrderIds(ids);
         ids.forEach(id -> orderEventService.log(id, OrderEventType.EXPIRED, "Hết giờ giữ đồ mà chưa thanh toán", null));
         log.info("Expired {} unpaid order(s): {}", ids.size(), ids);
+        return ids.size();
     }
 }

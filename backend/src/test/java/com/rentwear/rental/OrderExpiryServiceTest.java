@@ -1,5 +1,6 @@
 package com.rentwear.rental;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -33,7 +34,7 @@ class OrderExpiryServiceTest {
         given(orderRepository.findIdsByStatusAndHoldExpiresAtBefore(RentalOrderStatus.PENDING_PAYMENT, NOW))
                 .willReturn(List.of(7L, 9L));
 
-        service.expireOverdue();
+        assertThat(service.expireOverdue()).isEqualTo(2);
 
         verify(orderRepository).expireByIds(List.of(7L, 9L), NOW);
         verify(events).log(eq(7L), eq(OrderEventType.EXPIRED), any(), eq(null));
@@ -43,7 +44,7 @@ class OrderExpiryServiceTest {
 
     @Test
     void nothingExpired_noEvent() {
-        service.expireOverdue();
+        assertThat(service.expireOverdue()).isZero();
         verifyNoInteractions(events);
     }
 }

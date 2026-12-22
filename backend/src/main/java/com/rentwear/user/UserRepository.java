@@ -1,5 +1,6 @@
 package com.rentwear.user;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /** Đơn tại quầy tự gắn tài khoản theo SĐT (Iter3 3.6). */
+    List<User> findByPhoneAndRoleAndStatus(String phone, Role role, UserStatus status);
+
+    /** Tìm khách ở quầy theo một phần SĐT (Iter3 5.4). */
+    List<User> findTop5ByRoleAndStatusAndPhoneContainingOrderByFullNameAscIdAsc(Role role, UserStatus status,
+            String phone);
 
     interface TokenState {
         UserStatus getStatus();

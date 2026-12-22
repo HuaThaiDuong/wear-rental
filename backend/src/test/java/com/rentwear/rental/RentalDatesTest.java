@@ -79,6 +79,18 @@ class RentalDatesTest {
     }
 
     @Test
+    void walkIn_ignoresLeadDaysAndCutoff_keepsOtherRules() {
+        // 20:00 ngày 14/12, quá giờ chốt 18h và MIN_LEAD_DAYS = 1
+        RentalDates evening = at("2026-12-14T13:00:00Z", 1);
+        assertThat(evening.validateWalkIn(d("2026-12-14"), d("2026-12-14"))).isEqualTo(1);
+        assertInvalid(() -> evening.validateWalkIn(d("2026-12-13"), d("2026-12-14")), "Ngày nhận sớm nhất là 14/12/2026");
+        assertThat(evening.validateWalkIn(d("2027-03-14"), d("2027-03-14"))).isEqualTo(1);
+        assertInvalid(() -> evening.validateWalkIn(d("2027-03-15"), d("2027-03-15")), "Ngày nhận muộn nhất là 14/03/2027");
+        assertInvalid(() -> evening.validateWalkIn(d("2026-12-14"), d("2026-12-28")), "Thời gian thuê từ 1 đến 14 ngày");
+        assertInvalid(() -> evening.validateWalkIn(d("2026-12-14"), null), "Vui lòng chọn ngày nhận và ngày trả");
+    }
+
+    @Test
     void cutoffOnlyAppliesToSameDay_leadDaysOne_unchanged() {
         assertThat(at("2026-12-14T13:00:00Z", 1).firstStartDate()).isEqualTo(d("2026-12-15"));
     }
