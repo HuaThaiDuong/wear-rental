@@ -420,8 +420,13 @@
 /* ---------- Responsive ---------- */
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 14px;
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .products-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 768px) {
