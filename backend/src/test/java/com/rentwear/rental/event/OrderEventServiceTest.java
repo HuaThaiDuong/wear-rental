@@ -64,6 +64,18 @@ class OrderEventServiceTest {
     }
 
     @Test
+    void log_messageOver500_cut_notInsideEmoji() {
+        service.log(123L, OrderEventType.PICKED_UP, "a".repeat(600), null);
+        assertThat(saved().getMessage()).hasSize(500);
+    }
+
+    @Test
+    void log_emojiAtLimit_droppedWhole() {
+        service.log(123L, OrderEventType.PICKED_UP, "a".repeat(499) + "😀", null);
+        assertThat(saved().getMessage()).isEqualTo("a".repeat(499));
+    }
+
+    @Test
     void vnd_dotsBetweenThousands() {
         assertThat(OrderEventService.vnd(4_800_000)).isEqualTo("4.800.000đ");
         assertThat(OrderEventService.vnd(0)).isEqualTo("0đ");

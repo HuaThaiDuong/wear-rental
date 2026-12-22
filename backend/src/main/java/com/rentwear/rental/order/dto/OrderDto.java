@@ -9,7 +9,10 @@ import com.rentwear.rental.OrderChannel;
 import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.store.StoreDto;
 
-/** Khách xem đơn của mình (contract 4). items xếp theo productName, size, id. */
+/**
+ * Khách xem đơn của mình (contract 4). items xếp theo productName, size, id. overdue, lateDays tính lúc gọi API;
+ * lateFee → extraCharge là số quyết toán đã lưu (contract Iter3 4.1). Không có tên nhân viên, lịch sử đơn, mã tem.
+ */
 public record OrderDto(
         Long id,
         String code,
@@ -34,6 +37,15 @@ public record OrderDto(
         String cancelReason,
         Long cancelFee,
         Long refundAmount,
+        Instant pickedUpAt,
+        Instant returnedAt,
+        Instant completedAt,
+        boolean overdue,
+        int lateDays,
+        Long lateFee,
+        Long damageFee,
+        Long depositRefund,
+        Long extraCharge,
         List<OrderItemDto> items,
         boolean canPay,
         CancellationDto cancellation) {

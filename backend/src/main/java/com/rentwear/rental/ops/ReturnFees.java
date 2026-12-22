@@ -5,6 +5,8 @@ import java.time.temporal.ChronoUnit;
 
 import org.springframework.stereotype.Component;
 
+import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 
 import lombok.RequiredArgsConstructor;
@@ -17,8 +19,13 @@ public class ReturnFees {
     private final RentalPolicies policies;
 
     /** Số ngày lịch trả trễ; trả đúng hạn hoặc sớm là 0. */
-    public int lateDays(LocalDate endDate, LocalDate returnDate) {
+    public static int lateDays(LocalDate endDate, LocalDate returnDate) {
         return (int) Math.max(0, ChronoUnit.DAYS.between(endDate, returnDate));
+    }
+
+    /** Hôm nay đơn đang trễ mấy ngày: chỉ tính khi khách còn giữ đồ (PICKED_UP). Quá hạn (overdue) = lớn hơn 0. */
+    public static int lateDays(RentalOrder order, LocalDate today) {
+        return order.getStatus() == RentalOrderStatus.PICKED_UP ? lateDays(order.getEndDate(), today) : 0;
     }
 
     /** Giá ngày × % phí trễ × số ngày, làm tròn xuống nghìn một lần ở cuối. */

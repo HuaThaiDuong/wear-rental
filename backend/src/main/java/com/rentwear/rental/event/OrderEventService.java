@@ -16,6 +16,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class OrderEventService {
+    // order_events.message VARCHAR(500)
+    private static final int MAX_MESSAGE = 500;
 
     private final OrderEventRepository orderEventRepository;
     private final UserRepository userRepository;
@@ -29,15 +31,25 @@ public class OrderEventService {
     /**
      * Ghi trong transaction đang mở của người gọi (không có thì ném lỗi): đơn không đổi thì lịch sử cũng không có.
      * actorId = null: hệ thống, khách hoặc VNPay (khách thì message ghi "Khách ...").
+     * message dài quá 500 ký tự (thường do ghép ghi chú vào cuối) thì cắt bớt.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void log(Long orderId, OrderEventType type, String message, Long actorId) {
         OrderEvent e = new OrderEvent();
         e.setOrderId(orderId);
         e.setType(type);
-        e.setMessage(message);
+        e.setMessage(cut(message));
         e.setActor(actorId == null ? null : userRepository.getReferenceById(actorId));
         e.setCreatedAt(Instant.now(clock));
         orderEventRepository.save(e);
+    }
+
+    private static String cut(String message) {
+        if (message.length() <= MAX_MESSAGE) {
+            return message;
+        }
+        // Không cắt đôi một emoji
+        int end = Character.isHighSurrogate(message.charAt(MAX_MESSAGE - 1)) ? MAX_MESSAGE - 1 : MAX_MESSAGE;
+        return message.substring(0, end);
     }
 }

@@ -26,6 +26,13 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.common.PageResponse;
+import com.rentwear.rental.ops.PickupService;
+import com.rentwear.rental.ops.ReturnService;
+import com.rentwear.rental.ops.SwapService;
+import com.rentwear.rental.ops.dto.PickupRequest;
+import com.rentwear.rental.ops.dto.ReturnLineRequest;
+import com.rentwear.rental.ops.dto.ReturnRequest;
+import com.rentwear.rental.ops.dto.SettleNowRequest;
 import com.rentwear.rental.staff.dto.ConfirmPaymentRequest;
 import com.rentwear.security.SecurityConfig;
 import com.rentwear.security.TokenVersionService;
@@ -41,6 +48,15 @@ class StaffOrderControllerTest {
 
     @MockitoBean
     private StaffOrderService service;
+
+    @MockitoBean
+    private PickupService pickupService;
+
+    @MockitoBean
+    private SwapService swapService;
+
+    @MockitoBean
+    private ReturnService returnService;
 
     private static JwtRequestPostProcessor as(String role) {
         return jwt().jwt(j -> j.subject("2")).authorities(new SimpleGrantedAuthority("ROLE_" + role));
@@ -64,6 +80,60 @@ class StaffOrderControllerTest {
         mockMvc.perform(post("/api/staff/orders/1/cancel").with(as("CUSTOMER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"abc\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    private void send(String path, String body, int status, String message) throws Exception {
+        var result = mockMvc.perform(post("/api/staff/orders/5" + path).with(as("STAFF"))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is(status));
+        if (message != null) {
+            result.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.message").value(containsString(message)));
+        }
+    }
+
+    @Test
+    void pickup_identityMustBeChecked() throws Exception {
+        for (String body : List.of("{}", "{\"identityChecked\":false}")) {
+            send("/pickup", body, 400, "Vui lòng kiểm tra giấy tờ của khách");
+        }
+        send("/pickup", "{\"identityChecked\":true,\"payment\":{\"method\":\"VNPAY\"}}", 400,
+                "Hình thức thanh toán không hợp lệ");
+        send("/pickup", "{\"identityChecked\":true,\"note\":\"" + "a".repeat(501) + "\"}", 400,
+                "Ghi chú tối đa 500 ký tự");
+        verify(pickupService, never()).pickup(any(), any(), any());
+
+        send("/pickup", "{\"identityChecked\":true,\"payment\":{\"method\":\"CASH\"},\"note\":\" ok \"}", 200, null);
+        verify(pickupService).pickup(5L, 2L,
+                new PickupRequest(true, new ConfirmPaymentRequest("CASH", null, null), "ok"));
+    }
+
+    @Test
+    void swap_bodyOptional() throws Exception {
+        mockMvc.perform(get("/api/staff/orders/5/items/501/swap-options").with(as("STAFF"))).andExpect(status().isOk());
+        verify(swapService).options(5L, 501L);
+        mockMvc.perform(post("/api/staff/orders/5/items/501/swap").with(as("ADMIN"))).andExpect(status().isOk());
+        verify(swapService).swap(5L, 501L, 2L, null);
+        send("/items/501/swap", "{\"itemId\":14}", 200, null);
+        verify(swapService).swap(5L, 501L, 2L, 14L);
+    }
+
+    @Test
+    void return_validation_andBody() throws Exception {
+        for (String path : List.of("/return", "/return/preview")) {
+            send(path, "{\"items\":[]}", 400, "Chọn ít nhất 1 bộ để trả");
+            send(path, "{\"items\":[{\"lineId\":501,\"condition\":\"OK\"}]}", 400, "Tình trạng không hợp lệ");
+            send(path, "{\"items\":[{\"lineId\":501}]}", 400, "Tình trạng không hợp lệ");
+            send(path, "{\"items\":[{\"lineId\":501,\"condition\":\"GOOD\"}],\"settleNow\":{\"method\":\"PAYOS\"}}",
+                    400, "Hình thức thanh toán không hợp lệ");
+        }
+        String body = "{\"items\":[{\"lineId\":501,\"condition\":\"DAMAGED\",\"damageFee\":300000,\"note\":\"Rách\"}],"
+                + "\"settleNow\":{\"method\":\"CASH\"}}";
+        ReturnRequest req = new ReturnRequest(List.of(new ReturnLineRequest(501L, "DAMAGED", 300_000L, "Rách")), null,
+                new SettleNowRequest("CASH", null));
+        send("/return/preview", body, 200, null);
+        verify(returnService).preview(5L, req);
+        send("/return", body, 200, null);
+        verify(returnService).returnItems(5L, 2L, req);
     }
 
     @Test

@@ -23,6 +23,7 @@ import com.rentwear.rental.RentalOrderRepository;
 import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.ops.dto.SettlementDto;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
@@ -52,20 +53,19 @@ public class OrderSettlementService {
      */
     public void settle(RentalOrder order, Long actorId, SettleNow settleNow) {
         Instant now = Instant.now(clock);
-        long lateFee = sum(order, RentalOrderItem::getLateFee);
-        long damageFee = sum(order, RentalOrderItem::getDamageFee);
-        long balance = order.getDepositAmount() - lateFee - damageFee;
-        long depositRefund = Math.max(0, balance);
-        long extraCharge = Math.max(0, -balance);
-        order.setLateFee(lateFee);
-        order.setDamageFee(damageFee);
+        SettlementDto s = SettlementDto.of(order.getDepositAmount(), sum(order, RentalOrderItem::getLateFee),
+                sum(order, RentalOrderItem::getDamageFee));
+        long depositRefund = s.depositRefund();
+        long extraCharge = s.extraCharge();
+        order.setLateFee(s.lateFee());
+        order.setDamageFee(s.damageFee());
         order.setDepositRefund(depositRefund);
         order.setExtraCharge(extraCharge);
         order.setReturnedAt(now);
         order.setStatus(RentalOrderStatus.RETURNED);
         order.setUpdatedAt(now);
-        events.log(order.getId(), OrderEventType.RETURNED, "Đã trả đủ đồ: phí trễ " + OrderEventService.vnd(lateFee)
-                + ", phí hư hỏng " + OrderEventService.vnd(damageFee)
+        events.log(order.getId(), OrderEventType.RETURNED, "Đã trả đủ đồ: phí trễ " + OrderEventService.vnd(s.lateFee())
+                + ", phí hư hỏng " + OrderEventService.vnd(s.damageFee())
                 + (extraCharge > 0 ? ", thu thêm " + OrderEventService.vnd(extraCharge)
                         : ", hoàn cọc " + OrderEventService.vnd(depositRefund)), actorId);
         if (depositRefund > 0) {
@@ -77,7 +77,7 @@ public class OrderSettlementService {
                     settleNow, now);
         }
         // Phí đúng bằng cọc thì không có khoản nào phải chờ
-        if (balance == 0 || settleNow != null) {
+        if ((depositRefund == 0 && extraCharge == 0) || settleNow != null) {
             complete(order, actorId, now);
         }
     }
@@ -131,7 +131,7 @@ public class OrderSettlementService {
     }
 
     /** Cộng mọi dòng, kể cả các lần trả trước. */
-    private static long sum(RentalOrder order, Function<RentalOrderItem, Long> fee) {
+    static long sum(RentalOrder order, Function<RentalOrderItem, Long> fee) {
         return order.getItems().stream().map(fee).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
     }
 }
