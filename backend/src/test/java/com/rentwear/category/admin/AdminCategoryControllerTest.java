@@ -24,12 +24,16 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.category.admin.dto.AdminCategoryDto;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 @WebMvcTest(value = AdminCategoryController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class AdminCategoryControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private AdminCategoryService service;

@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
+import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 import com.rentwear.user.UserStatus;
@@ -30,8 +31,9 @@ class PasswordResetServiceTest {
     private final UserRepository userRepository = mock();
     private final PasswordResetTokenRepository tokenRepository = mock();
     private final PasswordEncoder passwordEncoder = mock();
-    private final PasswordResetService service =
-            new PasswordResetService(userRepository, tokenRepository, passwordEncoder, "http://localhost:5173");
+    private final TokenVersionService tokenVersions = mock();
+    private final PasswordResetService service = new PasswordResetService(userRepository, tokenRepository,
+            passwordEncoder, tokenVersions, "http://localhost:5173");
 
     private static User user(UserStatus status) {
         User user = new User();
@@ -54,7 +56,7 @@ class PasswordResetServiceTest {
 
     private void assertResetRejected() {
         assertThatThrownBy(() -> service.reset(RESET)).hasFieldOrPropertyWithValue("code", "INVALID_RESET_TOKEN");
-        verifyNoInteractions(passwordEncoder);
+        verifyNoInteractions(passwordEncoder, tokenVersions);
     }
 
     @Test
@@ -88,8 +90,9 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void reset_validToken_changesPasswordAndMarksUsed() {
+    void reset_validToken_changesPasswordAndMarksUsed_revokesOldTokens() {
         User user = user(UserStatus.ACTIVE);
+        user.setMustChangePassword(true);
         PasswordResetToken token = storedToken(Instant.now().plusSeconds(60), null);
         given(userRepository.findById(3L)).willReturn(Optional.of(user));
         given(passwordEncoder.encode("matkhaumoi456")).willReturn("new");
@@ -99,6 +102,8 @@ class PasswordResetServiceTest {
         assertThat(user.getPasswordHash()).isEqualTo("new");
         assertThat(user.getUpdatedAt()).isNotNull();
         assertThat(token.getUsedAt()).isNotNull();
+        assertThat(user.isMustChangePassword()).isFalse();
+        verify(tokenVersions).bump(3L);
     }
 
     @Test

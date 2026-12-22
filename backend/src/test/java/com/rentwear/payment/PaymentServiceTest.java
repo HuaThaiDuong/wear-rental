@@ -42,6 +42,7 @@ import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.rental.order.OrderService;
@@ -71,7 +72,8 @@ class PaymentServiceTest {
                 cancellation);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
-                policies, expiry, cancellation, mapper, mock(CartService.class), clock);
+                policies, expiry, cancellation, mapper, mock(CartService.class),
+                mock(OrderEventService.class), clock);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         VnPayProperties props = new VnPayProperties("TESTCODE", VnPaySignerTest.SECRET, VnPaySignerTest.PAY_URL);
         VnPayProperties empty = new VnPayProperties("", "", VnPaySignerTest.PAY_URL);
@@ -133,6 +135,7 @@ class PaymentServiceTest {
         Payment p = saved.getValue();
         assertThat(p.getOrder()).isSameAs(order);
         assertThat(p.getType()).isEqualTo(PaymentType.CHARGE);
+        assertThat(p.getPurpose()).isEqualTo(PaymentPurpose.RENTAL);
         assertThat(p.getMethod()).isEqualTo(PaymentMethod.VNPAY);
         assertThat(p.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(p.getAmount()).isEqualTo(4_800_000L);

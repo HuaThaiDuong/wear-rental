@@ -7,10 +7,12 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -21,12 +23,14 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentRepository;
 import com.rentwear.payment.PaymentStatus;
 import com.rentwear.payment.PaymentType;
@@ -45,8 +49,11 @@ import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
+import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
+import com.rentwear.user.User;
 
 class MarkPaidTest {
     private static final Instant NOW = Instant.parse("2026-12-16T03:00:00Z");
@@ -56,6 +63,7 @@ class MarkPaidTest {
     private final PaymentRepository paymentRepository = mock();
     private final AvailabilityService availability = mock();
     private final RentalPolicies policies = mock();
+    private final OrderEventService events = mock();
     private final OrderService service;
     private final Product vest = new Product();
     private RentalOrder order;
@@ -67,7 +75,8 @@ class MarkPaidTest {
                 cancellation);
         service = new OrderService(orderRepository, mock(CartItemRepository.class), mock(StoreRepository.class),
                 paymentRepository, availability, new RentalDates(clock, policies), policies,
-                mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), clock);
+                mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), events,
+                clock);
     }
 
     @BeforeEach
@@ -132,6 +141,19 @@ class MarkPaidTest {
         assertThat(p.getPaidAt()).isEqualTo(NOW);
         verify(paymentRepository).save(p);
         assertThat(vest.getRentCount()).isEqualTo(9);
+        verify(events).log(123L, OrderEventType.PAID, "Khách thanh toán online 4.800.000đ", null);
+    }
+
+    @Test
+    void staffPayment_loggedWithStaffAsActor() {
+        User staff = new User();
+        staff.setId(2L);
+        Payment p = cash(4_800_000L);
+        p.setCreatedBy(staff);
+
+        service.markPaid(123L, p, true);
+
+        verify(events).log(123L, OrderEventType.PAYMENT_CONFIRMED, "Thu 4.800.000đ tiền mặt", 2L);
     }
 
     @Test
@@ -189,6 +211,11 @@ class MarkPaidTest {
         assertThat(refund.getType()).isEqualTo(PaymentType.REFUND);
         assertThat(refund.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(refund.getAmount()).isEqualTo(2_000L);
+        assertThat(refund.getPurpose()).isEqualTo(PaymentPurpose.CANCEL_REFUND);
+        InOrder log = inOrder(events);
+        log.verify(events).log(123L, OrderEventType.PAID, "Khách thanh toán online 2.000đ", null);
+        log.verify(events).log(123L, OrderEventType.CANCELLED,
+                "Hệ thống hủy đơn: " + OrderService.LATE_PAYMENT_REASON, null);
         assertThat(vest.getRentCount()).isEqualTo(7);
     }
 
@@ -201,6 +228,7 @@ class MarkPaidTest {
 
         assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.PENDING_PAYMENT);
         verify(paymentRepository, never()).save(any());
+        verifyNoInteractions(events);
         assertThat(vest.getRentCount()).isEqualTo(7);
     }
 
@@ -227,18 +255,18 @@ class MarkPaidTest {
     @Test
     void cancelConfirmedOrder_rentCountMinusTwo_notBelowZero() {
         order.setStatus(RentalOrderStatus.CONFIRMED);
-        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true);
+        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true, 2L);
         assertThat(vest.getRentCount()).isEqualTo(5);
 
         vest.setRentCount(1);
         RentalOrder other = twoItemOrder(RentalOrderStatus.CONFIRMED, vest);
-        service.cancel(other, CancelledBy.STAFF, "Khách báo hủy", true);
+        service.cancel(other, CancelledBy.STAFF, "Khách báo hủy", true, 2L);
         assertThat(vest.getRentCount()).isZero();
     }
 
     @Test
     void cancelPendingOrder_rentCountUnchanged() {
-        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true);
+        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true, 2L);
         assertThat(vest.getRentCount()).isEqualTo(7);
     }
 
@@ -256,6 +284,7 @@ class MarkPaidTest {
         assertThat(refund.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(refund.getAmount()).isEqualTo(4_800_000L);
         assertThat(refund.getCreatedAt()).isEqualTo(NOW);
+        assertThat(refund.getPurpose()).isEqualTo(PaymentPurpose.OVERPAY_REFUND);
         assertThat(vest.getRentCount()).isEqualTo(7);
         return refund;
     }
@@ -265,6 +294,8 @@ class MarkPaidTest {
         order.setStatus(RentalOrderStatus.CONFIRMED);
 
         assertThat(vnpayPaidLate().getNote()).isEqualTo("Khách thanh toán VNPay khi đơn đã xác nhận");
+        verify(events).log(123L, OrderEventType.PAID,
+                "Khách thanh toán online 4.800.000đ khi đơn đã xác nhận, chờ hoàn lại", null);
         assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
     }
 
@@ -324,7 +355,7 @@ class MarkPaidTest {
     @Test
     void cancelConfirmedOrder_doesNotTouchPayments() {
         order.setStatus(RentalOrderStatus.CONFIRMED);
-        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true);
+        service.cancel(order, CancelledBy.STAFF, "Khách báo hủy", true, 2L);
         verify(paymentRepository, never()).findByOrderIdAndStatus(any(), any());
     }
 }

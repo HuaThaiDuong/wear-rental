@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rentwear.payment.PaymentRepository;
+import com.rentwear.rental.event.OrderEventService;
+import com.rentwear.rental.event.OrderEventType;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +33,7 @@ public class OrderExpiryService {
     private final RentalOrderRepository rentalOrderRepository;
     private final RentalOrderItemRepository rentalOrderItemRepository;
     private final PaymentRepository paymentRepository;
+    private final OrderEventService orderEventService;
     private final Clock clock;
 
     @Scheduled(fixedDelay = 60_000)
@@ -45,6 +48,7 @@ public class OrderExpiryService {
         rentalOrderRepository.expireByIds(ids, now);
         rentalOrderItemRepository.deactivateByOrderIds(ids);
         paymentRepository.expirePendingByOrderIds(ids);
+        ids.forEach(id -> orderEventService.log(id, OrderEventType.EXPIRED, "Hết giờ giữ đồ mà chưa thanh toán", null));
         log.info("Expired {} unpaid order(s): {}", ids.size(), ids);
     }
 }

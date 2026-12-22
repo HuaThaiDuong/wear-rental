@@ -7,7 +7,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.auth.AuthService;
+import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.common.ApiException;
+import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.dto.ChangePasswordRequest;
 import com.rentwear.user.dto.MeasurementsDto;
 import com.rentwear.user.dto.UpdateProfileRequest;
@@ -22,6 +25,8 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TokenVersionService tokenVersions;
+    private final AuthService authService;
 
     @Transactional(readOnly = true)
     public UserResponse getMe(Long userId) {
@@ -44,9 +49,10 @@ public class UserService {
         return toResponse(user);
     }
 
+    // Mọi token cũ hết hiệu lực, trả token mới cho thiết bị đang dùng.
     // Sai mật khẩu hiện tại trả 400, không phải 401: frontend coi 401 là hết phiên và đăng xuất
     @Transactional
-    public void changePassword(Long userId, ChangePasswordRequest request) {
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
         User user = findUser(userId);
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "Mật khẩu hiện tại không đúng");
@@ -56,7 +62,15 @@ public class UserService {
                     "Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setMustChangePassword(false);
         user.setUpdatedAt(Instant.now());
+        tokenVersions.bump(userId);
+        return authService.toAuthResponse(user);
+    }
+
+    /** Đăng xuất mọi thiết bị, kể cả thiết bị đang dùng. */
+    public void logoutAll(Long userId) {
+        tokenVersions.bump(userId);
     }
 
     public static UserResponse toResponse(User user) {
@@ -69,7 +83,8 @@ public class UserService {
                 user.getRole(),
                 new MeasurementsDto(user.getHeightCm(), user.getWeightKg(), user.getBustCm(),
                         user.getWaistCm(), user.getHipCm()),
-                user.getCreatedAt());
+                user.getCreatedAt(),
+                user.isMustChangePassword());
     }
 
     private User findUser(Long userId) {

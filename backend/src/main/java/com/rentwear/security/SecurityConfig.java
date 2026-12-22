@@ -15,12 +15,16 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -53,11 +57,17 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Có token nhưng hỏng/sai chữ ký/hết hạn → OAuth2AuthenticationException; không gửi token → lỗi khác
-        AuthenticationEntryPoint unauthorized = (request, response, ex) -> writeError(response,
-                HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
-                ex instanceof OAuth2AuthenticationException
-                        ? "Phiên đăng nhập đã hết hạn hoặc không hợp lệ"
-                        : "Vui lòng đăng nhập");
+        AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
+            if (isRevoked(ex)) {
+                writeError(response, HttpStatus.UNAUTHORIZED, "TOKEN_REVOKED",
+                        "Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại");
+                return;
+            }
+            writeError(response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                    ex instanceof OAuth2AuthenticationException
+                            ? "Phiên đăng nhập đã hết hạn hoặc không hợp lệ"
+                            : "Vui lòng đăng nhập");
+        };
         AccessDeniedHandler forbidden = (request, response, ex) -> writeError(response,
                 HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này");
 
@@ -108,9 +118,19 @@ public class SecurityConfig {
         return NimbusJwtEncoder.withSecretKey(jwtKey).build();
     }
 
+    // Nhận service qua tham số, không qua constructor: constructor thì vòng phụ thuộc với JwtEncoder/PasswordEncoder
     @Bean
-    JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(TokenVersionService tokenVersions) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(),
+                new TokenVersionValidator(tokenVersions)));
+        return decoder;
+    }
+
+    // Spring bọc lỗi của validator thành InvalidBearerTokenException (mã invalid_token), lỗi gốc nằm ở cause
+    private static boolean isRevoked(AuthenticationException ex) {
+        return ex.getCause() instanceof JwtValidationException invalid && invalid.getErrors().stream()
+                .anyMatch(e -> TokenVersionValidator.TOKEN_REVOKED.equals(e.getErrorCode()));
     }
 
     // Claim "role" (vd "ADMIN") → quyền "ROLE_ADMIN", để dùng hasRole("ADMIN")

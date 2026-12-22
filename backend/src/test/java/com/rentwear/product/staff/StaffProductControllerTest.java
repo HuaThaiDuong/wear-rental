@@ -23,12 +23,16 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.common.PageResponse;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 @WebMvcTest(value = StaffProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class StaffProductControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private StaffProductService service;

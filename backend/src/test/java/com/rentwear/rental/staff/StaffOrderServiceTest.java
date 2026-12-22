@@ -30,6 +30,7 @@ import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentRepository;
 import com.rentwear.payment.PaymentStatus;
 import com.rentwear.payment.PaymentType;
@@ -48,6 +49,7 @@ import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.rental.order.OrderService;
@@ -88,7 +90,8 @@ class StaffOrderServiceTest {
                 cancellation);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
-                policies, expiry, cancellation, mapper, mock(CartService.class), clock);
+                policies, expiry, cancellation, mapper, mock(CartService.class),
+                mock(OrderEventService.class), clock);
         service = new StaffOrderService(orderRepository, userRepository, orderService, mapper, expiry,
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), em, clock);
     }
@@ -164,6 +167,8 @@ class StaffOrderServiceTest {
         });
         assertThat(d.items()).extracting(StaffOrderDetail.Item::itemCode)
                 .containsExactly("VS-001-DEN-M-01", "VS-001-DEN-M-02");
+        assertThat(payments).singleElement()
+                .satisfies(p -> assertThat(p.getPurpose()).isEqualTo(PaymentPurpose.RENTAL));
         assertThat(vest.getRentCount()).isEqualTo(9);
         InOrder inOrder = inOrder(expiry, orderRepository);
         inOrder.verify(expiry).expireOverdue();
@@ -232,7 +237,7 @@ class StaffOrderServiceTest {
     void cancel_paidOrder_refundPending_rentCountBack() {
         service.confirmPayment(123L, STAFF, cash());
 
-        StaffOrderDetail d = service.cancel(123L, "Khách gọi điện báo hủy");
+        StaffOrderDetail d = service.cancel(123L, STAFF, "Khách gọi điện báo hủy");
 
         assertThat(d.status()).isEqualTo(RentalOrderStatus.CANCELLED);
         assertThat(d.cancelledBy()).isEqualTo(CancelledBy.STAFF);
@@ -286,12 +291,12 @@ class StaffOrderServiceTest {
         assertThatThrownBy(() -> service.confirmPayment(123L, STAFF, cash()))
                 .hasFieldOrPropertyWithValue("code", "INVALID_ORDER_STATUS");
         // Đã thu rồi thì nhân viên hủy phải hoàn đủ
-        assertThat(service.cancel(123L, "Khách đổi ý").refundAmount()).isEqualTo(4_800_000L);
+        assertThat(service.cancel(123L, STAFF, "Khách đổi ý").refundAmount()).isEqualTo(4_800_000L);
     }
 
     @Test
     void cancel_unknownOrder_404() {
-        assertThatThrownBy(() -> service.cancel(9L, "Khách báo hủy")).hasFieldOrPropertyWithValue("code", "NOT_FOUND");
+        assertThatThrownBy(() -> service.cancel(9L, STAFF, "Khách báo hủy")).hasFieldOrPropertyWithValue("code", "NOT_FOUND");
     }
 
     @Test

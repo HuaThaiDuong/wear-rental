@@ -18,6 +18,7 @@ import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentStatus;
 import com.rentwear.payment.PaymentType;
 import com.rentwear.rental.CancelledBy;
@@ -138,6 +139,7 @@ public class StaffOrderService {
         Payment p = new Payment();
         p.setOrder(order);
         p.setType(PaymentType.CHARGE);
+        p.setPurpose(PaymentPurpose.RENTAL);
         p.setAmount(order.getTotalAmount());
         p.setStatus(PaymentStatus.PENDING);
         p.setCreatedAt(Instant.now(clock));
@@ -150,11 +152,11 @@ public class StaffOrderService {
     }
 
     /** 9.4: không tính phí, đã thu bao nhiêu hoàn bấy nhiêu (OrderService.cancel với waiveFee). */
-    public StaffOrderDetail cancel(Long id, String reason) {
+    public StaffOrderDetail cancel(Long id, Long staffId, String reason) {
         expiry.expireOverdue();
         return tx.execute(s -> {
             RentalOrder order = orderRepository.findWithLockById(id).orElseThrow(StaffOrderService::notFound);
-            orderService.cancel(order, CancelledBy.STAFF, reason, true);
+            orderService.cancel(order, CancelledBy.STAFF, reason, true, staffId);
             return detail(order);
         });
     }

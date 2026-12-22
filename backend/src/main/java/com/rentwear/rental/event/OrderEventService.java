@@ -2,6 +2,7 @@ package com.rentwear.rental.event;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -19,6 +20,11 @@ public class OrderEventService {
     private final OrderEventRepository orderEventRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+
+    /** 4800000 → "4.800.000đ", để ghép vào message. */
+    public static String vnd(long amount) {
+        return String.format(Locale.forLanguageTag("vi-VN"), "%,dđ", amount);
+    }
 
     /**
      * Ghi trong transaction đang mở của người gọi (không có thì ném lỗi): đơn không đổi thì lịch sử cũng không có.

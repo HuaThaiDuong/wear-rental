@@ -26,6 +26,7 @@ import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
+import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentRepository;
 import com.rentwear.payment.PaymentStatus;
 import com.rentwear.payment.PaymentType;
@@ -46,6 +47,8 @@ import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItem;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
+import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.rental.order.dto.CancellationDto;
 import com.rentwear.rental.order.dto.CheckoutRequest;
 import com.rentwear.rental.order.dto.OrderDto;
@@ -64,8 +67,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-    static final int MAX_PENDING = 3;
-    static final int MAX_PAY_ON_PICKUP = 2;
     static final int MAX_LIMIT = 50;
     private static final String OVERLAP_CONSTRAINT = "ex_rental_item_no_overlap";
     static final String LATE_PAYMENT_REASON = "Thanh toán sau khi hết giờ giữ đồ, đồ đã có người khác đặt";
@@ -82,6 +83,7 @@ public class OrderService {
     private final CancellationPolicy cancellationPolicy;
     private final OrderMapper mapper;
     private final CartService cartService;
+    private final OrderEventService events;
     private final Clock clock;
 
     /** Checkout đúng 9 bước contract 7.1, một transaction. */
@@ -91,7 +93,7 @@ public class OrderService {
         expiry.expireOverdue();
         // 2
         long pending = orderRepository.countByUserIdAndStatus(userId, RentalOrderStatus.PENDING_PAYMENT);
-        if (pending >= MAX_PENDING) {
+        if (pending >= policies.maxPendingOrders()) {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING",
                     "Bạn đang có " + pending + " đơn chờ thanh toán, hãy thanh toán hoặc hủy bớt");
         }
@@ -161,12 +163,13 @@ public class OrderService {
             orderRepository.saveAndFlush(order);
         } catch (DataAccessException e) {
             // Người khác vừa giữ cùng bộ (EXCLUDE ở DB). Transaction đã hỏng: chỉ ném lỗi, không chạy thêm SQL
-            if (causedBy(e, OVERLAP_CONSTRAINT)) {
+            if (isOverlap(e)) {
                 throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE",
                         "Đồ vừa có người khác đặt, vui lòng chọn lại");
             }
             throw e;
         }
+        events.log(order.getId(), OrderEventType.CREATED, "Khách đặt online", null);
         // 9
         cartItemRepository.deleteAll(lines);
         return mapper.toDto(order, now);
@@ -206,7 +209,7 @@ public class OrderService {
         RentalOrder order = orderRepository.findWithLockById(id)
                 .filter(o -> userId.equals(o.getUserId()))
                 .orElseThrow(OrderService::orderNotFound);
-        cancel(order, CancelledBy.CUSTOMER, reason, false);
+        cancel(order, CancelledBy.CUSTOMER, reason, false, null);
         return mapper.toDto(order, Instant.now(clock));
     }
 
@@ -224,11 +227,16 @@ public class OrderService {
         if (!OrderMapper.canPay(order, now)) {
             throw new ApiException(HttpStatus.CONFLICT, "ORDER_NOT_PAYABLE", "Đơn không còn chờ thanh toán");
         }
-        // ponytail: đếm không khóa (như MAX_PENDING), hai đơn chọn COD đúng cùng lúc có thể lọt thành 3;
+        int maxCod = policies.maxCodOrders();
+        if (maxCod == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PAY_ON_PICKUP",
+                    "Cửa hàng tạm ngừng nhận thanh toán khi nhận đồ");
+        }
+        // ponytail: đếm không khóa (như số đơn chờ ở checkout), hai đơn chọn COD đúng cùng lúc có thể vượt giới hạn 1 đơn;
         // cần chặt thì khóa dòng users trước khi đếm
         long unpaid = orderRepository.countByUserIdAndStatusAndPayOnPickupTrueAndPaidAtIsNull(userId,
                 RentalOrderStatus.CONFIRMED);
-        if (unpaid >= MAX_PAY_ON_PICKUP) {
+        if (unpaid >= maxCod) {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PAY_ON_PICKUP", "Bạn đang có " + unpaid
                     + " đơn chưa thanh toán, hãy thanh toán hoặc hủy bớt trước khi chọn trả khi nhận đồ");
         }
@@ -236,6 +244,7 @@ public class OrderService {
         Payment p = new Payment();
         p.setOrder(order);
         p.setType(PaymentType.CHARGE);
+        p.setPurpose(PaymentPurpose.RENTAL);
         p.setMethod(PaymentMethod.CASH);
         p.setStatus(PaymentStatus.PENDING);
         p.setAmount(order.getTotalAmount());
@@ -247,6 +256,7 @@ public class OrderService {
         order.setHoldExpiresAt(null);
         order.setUpdatedAt(now);
         addRentCount(order, 1);
+        events.log(id, OrderEventType.PAY_ON_PICKUP, "Khách chọn thanh toán khi nhận đồ", null);
         return mapper.toDto(order, now);
     }
 
@@ -261,8 +271,9 @@ public class OrderService {
      * không phí, không chặn theo ngày nhận, đã thu bao nhiêu hoàn bấy nhiêu. Đơn đã trả → dòng REFUND PENDING.
      * Đơn chưa thu đồng nào (đang chờ thanh toán, trả khi nhận đồ) → hoàn 0, khoản đang chờ → CANCELLED.
      * Nhả lịch mọi bộ đồ của đơn; đơn CONFIRMED thì rentCount −1 mỗi bộ (khách lẫn nhân viên hủy).
+     * actorId: nhân viên hủy, ghi vào lịch sử đơn; null nếu là khách hoặc hệ thống.
      */
-    public void cancel(RentalOrder order, CancelledBy by, String reason, boolean waiveFee) {
+    public void cancel(RentalOrder order, CancelledBy by, String reason, boolean waiveFee, Long actorId) {
         Instant now = Instant.now(clock);
         RentalOrderStatus status = order.getStatus();
         boolean unpaid = status == RentalOrderStatus.PENDING_PAYMENT || order.isAwaitingPickupPayment();
@@ -286,7 +297,7 @@ public class OrderService {
             // Khách lỡ trả link VNPay cũ sau đó thì markPaid ghi trả thừa
             cancelPendingPayments(order);
         }
-        close(order, by, reason, fee, refund, now);
+        close(order, by, reason, fee, refund, actorId, now);
     }
 
     /**
@@ -318,8 +329,11 @@ public class OrderService {
         payment.setStatus(PaymentStatus.PAID);
         payment.setPaidAt(now);
         paymentRepository.save(payment);
+        boolean overpaid = !taken && !order.isAwaitingPickupPayment() && status != RentalOrderStatus.PENDING_PAYMENT
+                && status != RentalOrderStatus.EXPIRED;
+        logPaid(orderId, payment, overpaid ? " khi đơn đã " + doneLabel(status) + ", chờ hoàn lại" : "");
         if (taken) {
-            close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), now);
+            close(order, CancelledBy.SYSTEM, LATE_PAYMENT_REASON, 0, payment.getAmount(), null, now);
             return order;
         }
         if (order.isAwaitingPickupPayment()) {
@@ -328,8 +342,9 @@ public class OrderService {
             order.setUpdatedAt(now);
             return order;
         }
-        if (status != RentalOrderStatus.PENDING_PAYMENT && status != RentalOrderStatus.EXPIRED) {
-            addRefund(order, payment.getAmount(), "Khách thanh toán VNPay khi đơn đã " + doneLabel(status), now);
+        if (overpaid) {
+            addRefund(order, payment.getAmount(), PaymentPurpose.OVERPAY_REFUND,
+                    "Khách thanh toán VNPay khi đơn đã " + doneLabel(status), now);
             return order;
         }
         order.getItems().forEach(i -> i.setActive(true));
@@ -342,12 +357,24 @@ public class OrderService {
             orderRepository.flush();
         } catch (DataAccessException e) {
             // Có người giữ bộ đồ ngay sau isItemFree. Transaction đã hỏng: chỉ ném lỗi (VNPay sẽ gọi lại IPN)
-            if (causedBy(e, OVERLAP_CONSTRAINT)) {
+            if (isOverlap(e)) {
                 throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE", "Đồ của đơn này đã có người khác đặt");
             }
             throw e;
         }
         return order;
+    }
+
+    /** Nhân viên ghi nhận (createdBy có) → PAYMENT_CONFIRMED kèm tên nhân viên; VNPay → PAID. */
+    private void logPaid(Long orderId, Payment p, String suffix) {
+        String amount = OrderEventService.vnd(p.getAmount());
+        if (p.getCreatedBy() == null) {
+            events.log(orderId, OrderEventType.PAID, "Khách thanh toán online " + amount + suffix, null);
+        } else {
+            events.log(orderId, OrderEventType.PAYMENT_CONFIRMED, "Thu " + amount
+                    + (p.getMethod() == PaymentMethod.CASH ? " tiền mặt" : " chuyển khoản") + suffix,
+                    p.getCreatedBy().getId());
+        }
     }
 
     /** rentCount mỗi sản phẩm += delta × số bộ của đơn, không xuống dưới 0. */
@@ -360,7 +387,8 @@ public class OrderService {
     }
 
     /** Đơn → CANCELLED, nhả lịch mọi bộ; refund > 0 thì thêm dòng REFUND PENDING. */
-    private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund, Instant now) {
+    private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund, Long actorId,
+            Instant now) {
         order.setStatus(RentalOrderStatus.CANCELLED);
         order.setCancelledAt(now);
         order.setCancelledBy(by);
@@ -370,15 +398,23 @@ public class OrderService {
         order.setUpdatedAt(now);
         order.getItems().forEach(i -> i.setActive(false));
         if (refund > 0) {
-            addRefund(order, refund, null, now);
+            addRefund(order, refund, PaymentPurpose.CANCEL_REFUND, null, now);
         }
+        String who = switch (by) {
+            case CUSTOMER -> "Khách hủy đơn";
+            case STAFF -> "Nhân viên hủy đơn";
+            case SYSTEM -> "Hệ thống hủy đơn";
+        };
+        events.log(order.getId(), OrderEventType.CANCELLED, who + (reason == null ? "" : ": " + reason)
+                + (fee > 0 ? " (phí hủy " + OrderEventService.vnd(fee) + ")" : ""), actorId);
     }
 
     /** Dòng REFUND BANK_TRANSFER PENDING, Iter3 (Payment List) chuyển tiền. */
-    private void addRefund(RentalOrder order, long amount, String note, Instant now) {
+    private void addRefund(RentalOrder order, long amount, PaymentPurpose purpose, String note, Instant now) {
         Payment p = new Payment();
         p.setOrder(order);
         p.setType(PaymentType.REFUND);
+        p.setPurpose(purpose);
         p.setMethod(PaymentMethod.BANK_TRANSFER);
         p.setStatus(PaymentStatus.PENDING);
         p.setAmount(amount);
@@ -475,9 +511,10 @@ public class OrderService {
         return i;
     }
 
-    private static boolean causedBy(Throwable e, String constraint) {
+    /** Lỗi do EXCLUDE chặn hai dòng giữ lịch trùng ngày của cùng một bộ đồ. */
+    public static boolean isOverlap(DataAccessException e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(constraint)) {
+            if (t.getMessage() != null && t.getMessage().contains(OVERLAP_CONSTRAINT)) {
                 return true;
             }
         }
