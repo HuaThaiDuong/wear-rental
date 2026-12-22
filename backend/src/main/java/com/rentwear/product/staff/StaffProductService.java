@@ -17,8 +17,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
@@ -27,6 +30,7 @@ import com.rentwear.common.MediaUrls;
 import com.rentwear.common.PageResponse;
 import com.rentwear.common.Slugs;
 import com.rentwear.inventory.InventoryItemRepository;
+import com.rentwear.maintenance.MaintenanceService;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
@@ -68,6 +72,8 @@ public class StaffProductService {
     private final MediaUrls mediaUrls;
     private final InventoryItemRepository inventoryItemRepository;
     private final OrderExpiryService expiry;
+    private final MaintenanceService maintenance;
+    private final TransactionTemplate tx;
     private final Clock clock;
 
     // 4.1
@@ -221,24 +227,41 @@ public class StaffProductService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ITEM_STATUS",
                     "Không thể đặt trạng thái Đang thuê bằng tay");
         }
-        ProductItem item = productItemRepository.findByIdAndProductId(itemId, id)
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy bộ đồ"));
-        if (item.getStatus() == ProductItemStatus.RENTED) {
-            throw new ApiException(HttpStatus.CONFLICT, "ITEM_RENTED", "Bộ đồ đang được thuê, không đổi trạng thái được");
-        }
-        if (target == ProductItemStatus.REPAIR || target == ProductItemStatus.RETIRED) {
+        boolean stopsRenting = target == ProductItemStatus.REPAIR || target == ProductItemStatus.RETIRED;
+        if (stopsRenting) {
             expiry.expireOverdue();
-            List<RentalOrderItem> booked = inventoryItemRepository.findUpcoming(List.of(itemId), LocalDate.now(clock));
-            if (!booked.isEmpty()) {
-                RentalOrderItem next = booked.getFirst();
-                throw new ApiException(HttpStatus.CONFLICT, "ITEM_BOOKED", "Bộ đồ đã có đơn "
-                        + OrderCodes.format(next.getOrder().getId()) + " từ " + next.getStartDate().format(DAY_MONTH)
-                        + ", xử lý đơn đó trước");
-            }
         }
-        item.setStatus(target);
-        productItemRepository.save(item);
-        return ItemDto.from(item);
+        return tx.execute(s -> {
+            ProductItem item = productItemRepository.findWithLockById(itemId)
+                    .filter(i -> i.getProduct().getId().equals(id))
+                    .orElseThrow(() -> ApiException.notFound("Không tìm thấy bộ đồ"));
+            if (item.getStatus() == ProductItemStatus.RENTED) {
+                throw new ApiException(HttpStatus.CONFLICT, "ITEM_RENTED",
+                        "Bộ đồ đang được thuê, không đổi trạng thái được");
+            }
+            if (stopsRenting) {
+                List<RentalOrderItem> booked = inventoryItemRepository.findUpcoming(List.of(itemId),
+                        LocalDate.now(clock));
+                if (!booked.isEmpty()) {
+                    RentalOrderItem next = booked.getFirst();
+                    throw new ApiException(HttpStatus.CONFLICT, "ITEM_BOOKED", "Bộ đồ đã có đơn "
+                            + OrderCodes.format(next.getOrder().getId()) + " từ "
+                            + next.getStartDate().format(DAY_MONTH)
+                            + ", xử lý đơn đó trước hoặc dùng trang Bảo trì để tự đổi đơn");
+                }
+            }
+            item.setStatus(target);
+            productItemRepository.save(item);
+            maintenance.syncWithItem(item, currentUserId());
+            return ItemDto.from(item);
+        });
+    }
+
+    // shortcut: đọc người đang đăng nhập từ SecurityContext vì StaffProductController ngoài phạm vi H8; khi sửa được
+    // controller thì truyền jwt.getSubject() như các API khác
+    private static Long currentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null ? null : Long.valueOf(auth.getName());
     }
 
     private Product findProduct(Long id) {
