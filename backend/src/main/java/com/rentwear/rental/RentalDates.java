@@ -46,13 +46,21 @@ public class RentalDates {
 
     /** Trả số ngày thuê; sai quy tắc thì ném 400 INVALID_DATES nói rõ điều kiện nào sai. */
     public int validate(LocalDate start, LocalDate end) {
+        return validate(start, end, firstStartDate());
+    }
+
+    /** Như validate, cho đơn tại quầy (Iter3 3.6): khách đang ở cửa hàng nên không xét MIN_LEAD_DAYS và giờ chốt. */
+    public int validateWalkIn(LocalDate start, LocalDate end) {
+        return validate(start, end, today());
+    }
+
+    private int validate(LocalDate start, LocalDate end, LocalDate first) {
         if (start == null || end == null) {
             throw invalid("Vui lòng chọn ngày nhận và ngày trả");
         }
         if (end.isBefore(start)) {
             throw invalid("Ngày trả phải bằng hoặc sau ngày nhận");
         }
-        LocalDate first = firstStartDate();
         if (start.isBefore(first)) {
             throw invalid("Ngày nhận sớm nhất là " + first.format(VN_DATE));
         }

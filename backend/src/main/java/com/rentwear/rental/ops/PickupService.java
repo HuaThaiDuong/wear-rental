@@ -23,6 +23,7 @@ import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.rental.ops.dto.PickupRequest;
 import com.rentwear.rental.staff.StaffOrderService;
+import com.rentwear.rental.staff.dto.ConfirmPaymentRequest;
 import com.rentwear.rental.staff.dto.StaffOrderDetail;
 import com.rentwear.user.UserRepository;
 
@@ -50,41 +51,49 @@ public class PickupService {
         return tx.execute(s -> {
             RentalOrder order = orderRepository.findWithLockById(id)
                     .orElseThrow(() -> ApiException.notFound("Không tìm thấy đơn thuê"));
-            if (order.getStatus() != RentalOrderStatus.CONFIRMED) {
-                throw conflict("INVALID_ORDER_STATUS", "Chỉ giao được đơn đã xác nhận");
-            }
-            LocalDate today = rentalDates.today();
-            if (today.isBefore(order.getStartDate())) {
-                throw conflict("NOT_PICKUP_DAY", "Đơn nhận từ ngày " + order.getStartDate().format(VN_DATE));
-            }
-            if (today.isAfter(order.getEndDate())) {
-                throw conflict("NOT_PICKUP_DAY", "Đã quá ngày trả, đơn sẽ được hệ thống hủy");
-            }
-            boolean unpaid = order.isAwaitingPickupPayment();
-            if (unpaid && req.payment() == null) {
-                throw conflict("PAYMENT_REQUIRED", "Đơn trả khi nhận đồ: vui lòng thu "
-                        + OrderEventService.vnd(order.getTotalAmount()) + " trước khi giao");
-            }
-            List<ProductItem> items = itemLocks.lock(
-                    order.getItems().stream().map(i -> i.getProductItem().getId()).toList());
-            requireReady(items);
-            if (unpaid) {
-                staffOrders.collectPayment(order, staffId, req.payment());
-            }
-            items.forEach(i -> i.setStatus(ProductItemStatus.RENTED));
-            Instant now = Instant.now(clock);
-            order.setStatus(RentalOrderStatus.PICKED_UP);
-            order.setPickedUpAt(now);
-            order.setPickedUpBy(userRepository.getReferenceById(staffId));
-            order.setUpdatedAt(now);
-            events.log(id, OrderEventType.PICKED_UP, "Giao " + items.size() + " bộ cho khách"
-                    + (req.note() == null ? "" : ". Ghi chú: " + req.note()), staffId);
+            handOver(order, staffId, req.payment(), req.note());
             return staffOrders.detail(order);
         });
     }
 
+    /**
+     * Giao đồ của đơn đã khóa (hoặc vừa tạo), trong transaction của người gọi, đã kiểm giấy tờ. payment, note có thể null.
+     * Đơn tại quầy giao ngay (5.4) gọi thẳng hàm này.
+     */
+    void handOver(RentalOrder order, Long staffId, ConfirmPaymentRequest payment, String note) {
+        if (order.getStatus() != RentalOrderStatus.CONFIRMED) {
+            throw conflict("INVALID_ORDER_STATUS", "Chỉ giao được đơn đã xác nhận");
+        }
+        LocalDate today = rentalDates.today();
+        if (today.isBefore(order.getStartDate())) {
+            throw conflict("NOT_PICKUP_DAY", "Đơn nhận từ ngày " + order.getStartDate().format(VN_DATE));
+        }
+        if (today.isAfter(order.getEndDate())) {
+            throw conflict("NOT_PICKUP_DAY", "Đã quá ngày trả, đơn sẽ được hệ thống hủy");
+        }
+        boolean unpaid = order.isAwaitingPickupPayment();
+        if (unpaid && payment == null) {
+            throw conflict("PAYMENT_REQUIRED", "Đơn trả khi nhận đồ: vui lòng thu "
+                    + OrderEventService.vnd(order.getTotalAmount()) + " trước khi giao");
+        }
+        List<ProductItem> items = itemLocks.lock(
+                order.getItems().stream().map(i -> i.getProductItem().getId()).toList());
+        requireReady(items);
+        if (unpaid) {
+            staffOrders.collectPayment(order, staffId, payment);
+        }
+        items.forEach(i -> i.setStatus(ProductItemStatus.RENTED));
+        Instant now = Instant.now(clock);
+        order.setStatus(RentalOrderStatus.PICKED_UP);
+        order.setPickedUpAt(now);
+        order.setPickedUpBy(userRepository.getReferenceById(staffId));
+        order.setUpdatedAt(now);
+        events.log(order.getId(), OrderEventType.PICKED_UP, "Giao " + items.size() + " bộ cho khách"
+                + (note == null ? "" : ". Ghi chú: " + note), staffId);
+    }
+
     /** Mọi bộ phải AVAILABLE; báo hết các bộ chưa sẵn sàng để nhân viên đổi một lượt. */
-    private static void requireReady(List<ProductItem> items) {
+    static void requireReady(List<ProductItem> items) {
         String notReady = items.stream()
                 .filter(i -> i.getStatus() != ProductItemStatus.AVAILABLE)
                 .map(i -> i.getCode() + ": " + label(i.getStatus()))
@@ -95,7 +104,7 @@ public class PickupService {
     }
 
     /** Khớp nhãn ở frontend (utils/catalog.js). */
-    private static String label(ProductItemStatus status) {
+    static String label(ProductItemStatus status) {
         return switch (status) {
             case AVAILABLE -> "Sẵn sàng";
             case RENTED -> "Đang cho thuê";

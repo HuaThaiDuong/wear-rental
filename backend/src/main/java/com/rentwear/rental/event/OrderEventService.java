@@ -44,7 +44,8 @@ public class OrderEventService {
         orderEventRepository.save(e);
     }
 
-    private static String cut(String message) {
+    /** Cắt còn 500 ký tự; job_runs.message cũng dài tối đa 500. */
+    public static String cut(String message) {
         if (message.length() <= MAX_MESSAGE) {
             return message;
         }

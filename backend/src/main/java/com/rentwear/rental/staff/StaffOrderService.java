@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
+import com.rentwear.job.JobRunner;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -62,6 +63,7 @@ public class StaffOrderService {
     private final OrderService orderService;
     private final OrderMapper mapper;
     private final OrderExpiryService expiry;
+    private final JobRunner jobRunner;
     private final TransactionTemplate tx;
     private final EntityManager em;
     private final Clock clock;
@@ -96,6 +98,8 @@ public class StaffOrderService {
         if (to != null) {
             specs.add(StaffOrderSpecs.startTo(to));
         }
+        // Trước khi mở transaction. Nhóm job có hết hạn đơn, nhưng thường bị bỏ qua (vừa chạy) nên vẫn gọi expireOverdue
+        jobRunner.runIfStale();
         expiry.expireOverdue();
         LocalDate today = LocalDate.now(clock);
         return tx.execute(s -> PageResponse.of(orderRepository
