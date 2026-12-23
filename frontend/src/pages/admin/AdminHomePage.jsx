@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import BarChart from "../../components/dashboard/BarChart.jsx";
@@ -47,30 +47,37 @@ export default function AdminHomePage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const dateInvalid = from > to;
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let ignore = false;
     if (dateInvalid) {
       setError("Ngày bắt đầu không được sau ngày kết thúc");
       setLoading(false);
-      return;
+      return () => {
+        ignore = true;
+      };
     }
     setLoading(true);
     setError("");
-    try {
-      const res = await api.get("/admin/dashboard" + toQuery({ from, to }));
-      setData(res);
-    } catch (err) {
-      setError(err?.message || "Không tải được tổng quan quản trị");
-    } finally {
-      setLoading(false);
-    }
-  }, [from, to, dateInvalid]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+    api
+      .get("/admin/dashboard" + toQuery({ from, to }))
+      .then((res) => {
+        if (ignore) return;
+        setData(res);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (ignore) return;
+        setError(err?.message || "Không tải được tổng quan quản trị");
+        setLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [from, to, dateInvalid, reloadKey]);
 
   function selectPreset(days) {
     setParams(days === 30 ? {} : { range: String(days) });
@@ -138,7 +145,7 @@ export default function AdminHomePage() {
             <div className="form-alert" role="alert" style={{ marginBottom: 10 }}>
               {error}
             </div>
-            <button type="button" className="btn" onClick={load}>
+            <button type="button" className="btn" onClick={() => setReloadKey((k) => k + 1)}>
               Thử lại
             </button>
           </div>

@@ -37,7 +37,7 @@ export default function BarChart({ data = [] }) {
       </div>
 
       <div className="dh-chart-scroll">
-        <div style={{ minWidth: data.length > 31 ? Math.max(540, data.length * 11) : undefined }}>
+        <div style={{ minWidth: data.length > 31 ? Math.max(540, data.length * 11) : data.length * 30 }}>
           <div className="dh-bars" role="img" aria-label="Biểu đồ dòng tiền thu chi theo ngày">
             {data.map((d, idx) => {
               const inH = d.in > 0 ? Math.max(3, Math.round((d.in / maxVal) * 100)) : 0;
