@@ -114,6 +114,12 @@ export const JOB_LABEL = {
   PRUNE_JOB_RUNS: { label: "Dọn nhật ký" },
 };
 
+// "RW000123" → 123 (backend OrderCodes: "RW" + id đệm đủ 6 số); sai dạng → null
+export function orderIdFromCode(code) {
+  const id = Number(/^RW(\d{6,})$/.exec(code ?? "")?.[1]);
+  return id > 0 ? id : null;
+}
+
 // Tab "Đơn thuê của tôi" (contract 7.2). Gửi API: status=tab.statuses.join(","); [] = tất cả
 export const CUSTOMER_TABS = [
   { key: "all", label: "Tất cả", statuses: [] },
