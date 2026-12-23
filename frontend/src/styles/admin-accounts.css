@@ -49,7 +49,10 @@
 .dash .acc-field span { font-size: 12px; color: var(--ink-2, #667085); font-weight: 600; }
 .dash .acc-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .dash .acc-self-note { margin: 0; font-size: 13.5px; color: var(--ink-2, #667085); font-weight: 600; }
-.dash .acc-role-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dash .acc-role-box { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; min-width: 0; }
+.dash .acc-role-box .inp { width: 160px; min-width: 0; }
+.dash .acc-page .btn:disabled { opacity: 0.5; cursor: default; }
+.dash .acc-page .btn:disabled:hover { border-color: var(--line-2); }
 .dash .btn.bad { color: #b42318; border-color: #e6b8b6; }
 .dash .btn.bad:hover { background: #fdf2f2; }
 
