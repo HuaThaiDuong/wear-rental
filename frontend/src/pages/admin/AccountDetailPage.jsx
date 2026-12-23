@@ -123,7 +123,7 @@ export default function AccountDetailPage() {
     try {
       const res = await api.post(`/admin/accounts/${id}/reset-password`, {});
       setResetTempPass(res.temporaryPassword);
-      setRetryKey((k) => k + 1);
+      setAccount((a) => ({ ...a, mustChangePassword: true }));
     } catch (err) {
       setModalError(err.message || "Không thể cấp mật khẩu tạm");
     } finally {
