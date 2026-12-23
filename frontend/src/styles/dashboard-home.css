@@ -1,0 +1,220 @@
+/* Trang tổng quan Staff (/staff) và Admin (/admin) */
+.dash .dh-page { display: grid; gap: 16px; min-width: 0; }
+.dash .dh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dash .dh-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.dash .dh-sub { font-size: 13px; color: var(--muted, #636d60); }
+
+.dash .dh-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.dash .dh-stat {
+  display: grid;
+  gap: 3px;
+  transition: border-color 0.15s ease;
+}
+.dash .dh-stat-link {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+.dash .dh-stat-link:hover .dh-stat {
+  border-color: var(--b500, #40813d);
+}
+.dash .dh-stat small {
+  font-size: 12.5px;
+  color: var(--muted, #636d60);
+}
+.dash .dh-stat b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #17231a);
+}
+.dash .dh-stat--danger b { color: var(--bad, #b42318); }
+.dash .dh-stat--success b { color: var(--ok, #1f7a3a); }
+.dash .dh-stat-sub {
+  font-size: 12px;
+  color: var(--muted, #636d60);
+}
+.dash .dh-stat--danger .dh-stat-sub { color: var(--bad, #b42318); font-weight: 600; }
+
+.dash .dh-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash .dh-card { min-width: 0; overflow: hidden; }
+.dash .dh-cardh-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--muted, #636d60);
+}
+.dash .dh-link {
+  color: var(--b600, #356f32);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dash .dh-link:hover { text-decoration: underline; }
+
+.dash .dh-scroll { width: 100%; overflow-x: auto; }
+.dash .dh-row-click { cursor: pointer; }
+.dash .dh-row-click:hover td { background: var(--soft2, #fafbf9); }
+.dash .dh-late { color: var(--bad, #b42318); font-weight: 600; white-space: nowrap; }
+
+/* Admin controls */
+.dash .dh-range-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dash .dh-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.dash .dh-date-field {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2, #46513f);
+}
+.dash .dh-date-field .inp { height: 36px; padding: 0 10px; border: 1px solid var(--line-2, #d3d7ce); border-radius: var(--r, 8px); background: #fff; font: inherit; }
+
+/* Revenue card */
+.dash .dh-rev-main {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.dash .dh-rev-total { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash .dh-rev-delta { font-size: 13.5px; font-weight: 600; }
+.dash .dh-rev-delta--up { color: var(--ok, #1f7a3a); }
+.dash .dh-rev-delta--down { color: var(--bad, #b42318); }
+.dash .dh-rev-delta--flat { color: var(--muted, #636d60); font-weight: 500; }
+.dash .dh-rev-parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e4e6e0);
+}
+.dash .dh-rev-part { display: grid; gap: 2px; }
+.dash .dh-rev-part span { font-size: 12px; color: var(--muted, #636d60); }
+.dash .dh-rev-part b { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.dash .dh-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* BarChart */
+.dash .dh-chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2, #46513f);
+}
+.dash .dh-legend-dots { display: flex; gap: 12px; align-items: center; }
+.dash .dh-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.dash .dh-dot--in { background: var(--ok, #1f7a3a); }
+.dash .dh-dot--out { background: var(--bad, #b42318); }
+.dash .dh-chart-tip { font-weight: 600; color: var(--ink, #17231a); font-variant-numeric: tabular-nums; }
+.dash .dh-chart-scroll { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+.dash .dh-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 170px;
+  padding-top: 8px;
+  border-bottom: 1px solid var(--line, #e4e6e0);
+}
+.dash .dh-bar-group {
+  flex: 1 0 12px;
+  min-width: 10px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.dash .dh-bar-group:hover { background: rgba(64, 129, 61, 0.08); }
+.dash .dh-bar {
+  width: 44%;
+  max-width: 12px;
+  min-width: 3px;
+  border-radius: 2px 2px 0 0;
+  transition: height 0.15s ease;
+}
+.dash .dh-bar--in { background: var(--ok, #1f7a3a); }
+.dash .dh-bar--out { background: var(--bad, #b42318); }
+.dash .dh-xlabels {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--muted, #636d60);
+}
+.dash .dh-xlabel {
+  flex: 1 0 12px;
+  min-width: 10px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* StatusBreakdown */
+.dash .dh-break-list { display: grid; gap: 10px; }
+.dash .dh-break-row { display: grid; gap: 4px; }
+.dash .dh-break-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.dash .dh-break-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--soft, #f1f3ee);
+  overflow: hidden;
+}
+.dash .dh-break-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--b500, #40813d);
+}
+
+/* Top products */
+.dash .dh-prod-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dash .dh-prod-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: var(--soft, #f1f3ee);
+}
+
+/* JobsPanel */
+.dash .dh-job-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.dash .dh-job-msg { display: block; font-size: 12px; margin-top: 3px; color: var(--ok, #1f7a3a); }
+.dash .dh-job-msg--err { color: var(--bad, #b42318); }
+.dh-modal-note { margin: 0; font-size: 14px; color: var(--ink, #17231a); }
+.dh-modal-scroll { max-height: 60vh; overflow: auto; }
+
+@media (max-width: 960px) {
+  .dash .dh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .dh-rev-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .dh-grid-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .dash .dh-stat b { font-size: 19px; }
+  .dash .dh-rev-total { font-size: 22px; }
+}
