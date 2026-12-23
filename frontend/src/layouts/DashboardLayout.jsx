@@ -19,6 +19,12 @@ const ICONS = {
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
     </>
   ),
+  wallet: (
+    <>
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M2 10h20" />
+    </>
+  ),
   out: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   ext: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
 };
@@ -48,6 +54,7 @@ export default function DashboardLayout() {
           items: [
             { to: "/admin", label: "Tổng quan", icon: "chart", end: true },
             { to: "/admin/accounts", label: "Tài khoản", icon: "users" },
+            { to: "/admin/payments", label: "Thanh toán", icon: "wallet" },
             { to: "/admin/settings", label: "Cài đặt", icon: "settings" },
             { to: "/admin/catalog", label: "Danh mục & dịp", icon: "list" },
           ],
@@ -58,6 +65,7 @@ export default function DashboardLayout() {
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
+            { to: "/staff/customers", label: "Khách hàng", icon: "users" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
             { to: "/staff/timeline", label: "Lịch tồn kho", icon: "list" },
             { to: "/staff/maintenance", label: "Bảo trì", icon: "list" },
@@ -72,6 +80,7 @@ export default function DashboardLayout() {
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
+            { to: "/staff/customers", label: "Khách hàng", icon: "users" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
             { to: "/staff/timeline", label: "Lịch tồn kho", icon: "list" },
             { to: "/staff/maintenance", label: "Bảo trì", icon: "list" },
@@ -95,6 +104,9 @@ export default function DashboardLayout() {
   } else if (/^\/admin\/accounts\/[^/]+$/.test(pathname)) {
     crumbGroup = "Quản trị";
     crumbTitle = "Chi tiết tài khoản";
+  } else if (pathname === "/admin/payments") {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Thanh toán";
   } else if (pathname === "/admin/settings") {
     crumbGroup = "Quản trị";
     crumbTitle = "Cài đặt";
@@ -109,6 +121,8 @@ export default function DashboardLayout() {
     else if (pathname === "/staff/walk-in") crumbTitle = "Tạo đơn tại quầy";
     else if (pathname === "/staff/timeline") crumbTitle = "Lịch tồn kho";
     else if (pathname === "/staff/maintenance") crumbTitle = "Bảo trì";
+    else if (pathname === "/staff/customers") crumbTitle = "Khách hàng";
+    else if (/^\/staff\/customers\/[^/]+$/.test(pathname)) crumbTitle = "Chi tiết khách hàng";
     else if (pathname === "/staff/products/new") crumbTitle = "Thêm sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/edit$/.test(pathname)) crumbTitle = "Sửa sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/media$/.test(pathname)) crumbTitle = "Ảnh & video";
