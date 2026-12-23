@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 
 export default function RequireAuth() {
-  const { user, loading } = useAuth();
+  const { user, loading, endReason } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -15,7 +15,8 @@ export default function RequireAuth() {
 
   if (!user) {
     const redirect = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+    const reason = endReason ? `&reason=${endReason}` : "";
+    return <Navigate to={`/login?redirect=${redirect}${reason}`} replace />;
   }
 
   return <Outlet />;

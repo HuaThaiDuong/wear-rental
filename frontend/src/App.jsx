@@ -14,6 +14,7 @@ import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
 import StaffOrderDetailPage from "./pages/staff/StaffOrderDetailPage.jsx";
 import StaffOrderListPage from "./pages/staff/StaffOrderListPage.jsx";
 import StaffInventoryPage from "./pages/staff/StaffInventoryPage.jsx";
+import WalkInOrderPage from "./pages/staff/WalkInOrderPage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -48,6 +49,11 @@ export default function App() {
   const hideSiteChrome =
     (inAdmin && user?.role === "ADMIN") ||
     (inStaff && (user?.role === "STAFF" || user?.role === "ADMIN"));
+
+  // Mật khẩu tạm do admin cấp: phải đổi trước khi vào bất kỳ trang nào khác (vẫn đăng xuất được từ trang đó)
+  if (user?.mustChangePassword && pathname !== "/account/password") {
+    return <Navigate to="/account/password" replace />;
+  }
 
   return (
     <>
@@ -101,6 +107,7 @@ export default function App() {
               <Route path="inventory" element={<StaffInventoryPage />} />
               <Route path="orders" element={<StaffOrderListPage />} />
               <Route path="orders/:id" element={<StaffOrderDetailPage />} />
+              <Route path="walk-in" element={<WalkInOrderPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

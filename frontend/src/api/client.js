@@ -23,7 +23,7 @@ export class ApiError extends Error {
   }
 }
 
-// Hàm xử lý khi token hết hạn / không hợp lệ (401)
+// Hàm xử lý khi token hết hạn / không hợp lệ / bị thu hồi (401), nhận mã lỗi (vd "TOKEN_REVOKED")
 let unauthorizedHandler = null;
 
 export function setUnauthorizedHandler(fn) {
@@ -64,10 +64,11 @@ async function request(method, path, body) {
     // Giữ code/message mặc định nếu không đọc được JSON
   }
 
-  // Chỉ xóa token và gọi handler khi 401 mà request có gửi kèm token
-  if (res.status === 401 && token) {
+  // Chỉ xóa token và gọi handler khi token bị từ chối vẫn là token đang lưu. Request cũ về trễ
+  // (đã đổi mật khẩu nên có token mới, hoặc đã đăng xuất) thì bỏ qua
+  if (res.status === 401 && token && getToken() === token) {
     clearToken();
-    if (unauthorizedHandler) unauthorizedHandler();
+    if (unauthorizedHandler) unauthorizedHandler(code);
   }
 
   throw new ApiError(res.status, code, message);

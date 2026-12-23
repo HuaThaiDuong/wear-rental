@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
+import Modal from "../../components/Modal.jsx";
 import {
   MEASUREMENTS,
   normalizePhone,
@@ -11,6 +12,7 @@ import {
   validatePhone,
 } from "../../utils/validators.js";
 import "../../styles/forms.css";
+import "../../styles/my-rentals.css";
 
 const PROFILE_FIELDS = ["fullName", "phone", "address", ...MEASUREMENTS.map(({ key }) => key)];
 
@@ -211,7 +213,52 @@ export default function ProfilePage() {
             {isSubmitting ? "Đang xử lý..." : "Lưu hồ sơ"}
           </button>
           <Link className="flow-link" to="/account/password">Đổi mật khẩu</Link>
+          <LogoutAll />
       </form>
     </main>
+  );
+}
+
+function LogoutAll() {
+  const { logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const confirm = async () => {
+    if (sending) return;
+    setError("");
+    setSending(true);
+    try {
+      await api.post("/me/logout-all");
+      logout("/login?reason=logout-all");
+    } catch (err) {
+      setError(err.message);
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <button type="button" className="flow-link" onClick={() => { setError(""); setOpen(true); }}>
+        Đăng xuất khỏi mọi thiết bị
+      </button>
+      <Modal
+        open={open}
+        title="Đăng xuất khỏi mọi thiết bị"
+        onClose={() => !sending && setOpen(false)}
+        footer={
+          <>
+            <button type="button" className="rental-btn" disabled={sending} onClick={() => setOpen(false)}>Không</button>
+            <button type="button" className="rental-btn rental-btn--danger" disabled={sending} onClick={confirm}>
+              {sending ? "Đang đăng xuất..." : "Đăng xuất tất cả"}
+            </button>
+          </>
+        }
+      >
+        <p>Mọi điện thoại, máy tính đang đăng nhập tài khoản này, kể cả thiết bị bạn đang dùng, sẽ phải đăng nhập lại.</p>
+        {error && <div className="form-alert" role="alert">{error}</div>}
+      </Modal>
+    </>
   );
 }

@@ -74,6 +74,10 @@
   background: var(--green-700);
 }
 
+/* Hôm nay không còn bộ nào ở cửa hàng */
+.product__stock--out { color: var(--muted); }
+.product__stock--out::before { background: #d97706; }
+
 .price-box {
   margin-top: auto;
   background: var(--green-50);

@@ -7,6 +7,7 @@ import static com.rentwear.product.ProductSize.S;
 import static com.rentwear.product.ProductSize.XL;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -35,8 +36,35 @@ class ProductCardDtoTest {
     }
 
     @Test
-    void availabilityText() {
-        assertThat(ProductCardDto.availabilityText(3)).isEqualTo("Còn 3 bộ");
-        assertThat(ProductCardDto.availabilityText(0)).isEqualTo("Tạm hết");
+    void availability_countsItemsInStore() {
+        assertThat(card(ProductItemStatus.AVAILABLE, ProductItemStatus.RENTED, ProductItemStatus.AVAILABLE))
+                .extracting(ProductCardDto::availableCount, ProductCardDto::availability)
+                .containsExactly(2, "Còn 2 bộ");
+    }
+
+    @Test
+    void availability_noneToday_butBookableLater() {
+        for (ProductItemStatus s : List.of(ProductItemStatus.RENTED, ProductItemStatus.CLEANING)) {
+            assertThat(card(s, ProductItemStatus.REPAIR))
+                    .extracting(ProductCardDto::availableCount, ProductCardDto::availability)
+                    .containsExactly(0, "Hết hôm nay · đặt trước được");
+        }
+    }
+
+    @Test
+    void availability_nothingBookable() {
+        assertThat(card(ProductItemStatus.REPAIR, ProductItemStatus.RETIRED))
+                .extracting(ProductCardDto::availableCount, ProductCardDto::availability)
+                .containsExactly(0, "Tạm hết");
+        assertThat(card().availability()).isEqualTo("Tạm hết");
+    }
+
+    private static ProductCardDto card(ProductItemStatus... statuses) {
+        return ProductCardDto.from(new Product(), Arrays.stream(statuses).map(s -> {
+            ProductItem i = new ProductItem();
+            i.setSize(M);
+            i.setStatus(s);
+            return i;
+        }).toList(), null);
     }
 }

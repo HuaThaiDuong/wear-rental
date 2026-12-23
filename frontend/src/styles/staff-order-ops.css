@@ -1,0 +1,210 @@
+/* Giao, đổi, trả đồ + lịch sử đơn (/staff/orders/:id). Tiền tố .ops-
+   Hộp thoại nằm ngoài khung .dash (portal ra body) nên chỉ dùng biến màu của base.css */
+
+.ops-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+.ops-fieldset .rental-modal-field { margin-top: 0; }
+.ops-fieldset small { color: var(--muted); font-size: 12.5px; }
+.ops-fieldset + .form-alert { margin-top: 12px; }
+
+.ops-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.ops-input[aria-invalid="true"] { border-color: var(--red); }
+
+.ops-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.ops-radios label,
+.ops-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ops-check { font-weight: 600; }
+
+.ops-fieldset input[type="radio"],
+.ops-fieldset input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green-700);
+}
+
+.ops-warning {
+  padding: 10px 12px;
+  border: 1px solid #ead48b;
+  border-radius: 8px;
+  background: #fdf6dc;
+  color: #5f4700;
+}
+
+.ops-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.ops-box .rental-btn { align-self: flex-start; }
+
+.ops-lines {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.ops-lines > li {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ops-line__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+label.ops-line__head {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+
+.ops-line__text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ops-line__text b,
+.ops-line__text small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.ops-line__head .rental-btn { padding: 6px 14px; }
+
+.ops-line__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding-left: 30px;
+}
+
+.ops-line__note,
+.ops-line__fees { grid-column: 1 / -1; }
+
+.ops-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.ops-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.ops-options label + label { border-top: 1px solid var(--border); }
+.ops-options label > span { flex: 1; font-weight: 600; }
+
+.ops-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ops-money {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 6px;
+  max-width: 420px;
+  font-size: 14px;
+}
+
+.ops-box .ops-money { max-width: none; }
+.ops-money dd { padding-left: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+.ops-money__total { padding-top: 6px; border-top: 1px solid var(--border); font-weight: 700; }
+
+.dash .ops-swap-btn { margin-left: 8px; }
+.dash .ops-note { min-width: 140px; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- Lịch sử đơn ---------- */
+.ops-timeline { list-style: none; }
+
+.ops-timeline__item {
+  --dot: var(--muted);
+  position: relative;
+  padding: 0 0 16px 24px;
+  font-size: 13.5px;
+}
+
+.ops-timeline__item:last-child { padding-bottom: 0; }
+
+.ops-timeline__item::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+/* Đường nối tới mốc sau */
+.ops-timeline__item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 19px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--border);
+}
+
+.ops-timeline__item p { overflow-wrap: anywhere; }
+.ops-timeline__item small { color: var(--muted); font-size: 12.5px; }
+.ops-timeline__item--success,
+.ops-timeline__item--primary { --dot: var(--green-700); }
+.ops-timeline__item--info { --dot: #1d4f91; }
+.ops-timeline__item--warning { --dot: #b7791f; }
+.ops-timeline__item--danger { --dot: var(--red); }
+
+@media (max-width: 480px) {
+  .ops-line__form { grid-template-columns: 1fr; }
+}

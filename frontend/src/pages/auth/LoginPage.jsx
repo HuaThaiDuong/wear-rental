@@ -99,9 +99,14 @@ export default function LoginPage() {
             Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại
           </div>
         )}
-        {reason === "password-changed" && (
+        {reason === "revoked" && (
           <div className="form-info" role="status">
-            Đã đổi mật khẩu, vui lòng đăng nhập lại bằng mật khẩu mới
+            Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại
+          </div>
+        )}
+        {reason === "logout-all" && (
+          <div className="form-info" role="status">
+            Đã đăng xuất khỏi mọi thiết bị
           </div>
         )}
         {resetSucceeded && (

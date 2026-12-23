@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
+import { homePathFor } from "../../auth/redirect.js";
 import { validateConfirm, validateNewPassword, validateRequiredPassword } from "../../utils/validators.js";
 import "../../styles/forms.css";
 
@@ -34,13 +35,16 @@ export default function ChangePasswordPage() {
   const [dirty, setDirty] = useState({});
   const [touched, setTouched] = useState({});
   const [alert, setAlert] = useState("");
-  const { logout } = useAuth();
+  const [info, setInfo] = useState("");
+  const { user, login, logout } = useAuth();
+  const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (name, value) => {
     const nextValues = { ...values, [name]: value };
     setValues(nextValues);
     setAlert("");
+    setInfo("");
     setDirty((previous) => ({ ...previous, [name]: true }));
 
     if (dirty[name] || touched[name]) {
@@ -67,6 +71,7 @@ export default function ChangePasswordPage() {
     event.preventDefault();
     if (isSubmitting) return;
     setAlert("");
+    setInfo("");
 
     const nextErrors = {
       currentPassword: validateField("currentPassword", values),
@@ -79,11 +84,20 @@ export default function ChangePasswordPage() {
 
     setIsSubmitting(true);
     try {
-      await api.put("/me/password", {
+      const response = await api.put("/me/password", {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
-      logout("/login?reason=password-changed");
+      // Token cũ đã bị thu hồi, response mang token mới nên không phải đăng nhập lại
+      login(response);
+      if (user.mustChangePassword) {
+        navigate(homePathFor(response.user.role), { replace: true });
+        return;
+      }
+      setValues(INITIAL_VALUES);
+      setDirty({});
+      setTouched({});
+      setInfo("Đã đổi mật khẩu. Các thiết bị khác phải đăng nhập lại bằng mật khẩu mới.");
     } catch (error) {
       if (error?.code === "WRONG_PASSWORD") {
         setErrors((previous) => ({ ...previous, currentPassword: error.message }));
@@ -104,7 +118,11 @@ export default function ChangePasswordPage() {
         <h1 id="change-password-title">Đổi mật khẩu</h1>
         <p>Nhập mật khẩu hiện tại và tạo mật khẩu mới cho tài khoản.</p>
 
+        {user.mustChangePassword && (
+          <div className="form-alert" role="status">Bạn đang dùng mật khẩu tạm, vui lòng đổi mật khẩu</div>
+        )}
         {alert && <div className="form-alert" role="alert">{alert}</div>}
+        {info && <div className="form-info" role="status">{info}</div>}
 
           <label htmlFor="current-password">Mật khẩu hiện tại</label>
           <input
@@ -154,7 +172,11 @@ export default function ChangePasswordPage() {
           <button className="btn-primary" type="submit" disabled={isSubmitting}>
             {isSubmitting ? "Đang xử lý..." : "Đổi mật khẩu"}
           </button>
-          <Link className="flow-link" to="/account/profile">Quay lại hồ sơ</Link>
+          {user.mustChangePassword ? (
+            <button type="button" className="flow-link" onClick={logout}>Đăng xuất</button>
+          ) : (
+            <Link className="flow-link" to="/account/profile">Quay lại hồ sơ</Link>
+          )}
       </form>
     </main>
   );

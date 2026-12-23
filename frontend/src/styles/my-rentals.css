@@ -158,6 +158,21 @@
   color: var(--muted);
 }
 
+.rental-return {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.rental-return p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
 .rental-item__price {
   flex: none;
   font-weight: 700;
