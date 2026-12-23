@@ -15,6 +15,8 @@ import StaffOrderDetailPage from "./pages/staff/StaffOrderDetailPage.jsx";
 import StaffOrderListPage from "./pages/staff/StaffOrderListPage.jsx";
 import StaffInventoryPage from "./pages/staff/StaffInventoryPage.jsx";
 import WalkInOrderPage from "./pages/staff/WalkInOrderPage.jsx";
+import MaintenancePage from "./pages/staff/MaintenancePage.jsx";
+import TimelinePage from "./pages/staff/TimelinePage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -108,6 +110,8 @@ export default function App() {
               <Route path="orders" element={<StaffOrderListPage />} />
               <Route path="orders/:id" element={<StaffOrderDetailPage />} />
               <Route path="walk-in" element={<WalkInOrderPage />} />
+              <Route path="timeline" element={<TimelinePage />} />
+              <Route path="maintenance" element={<MaintenancePage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

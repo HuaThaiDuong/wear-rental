@@ -240,7 +240,7 @@ function LogoutAll() {
 
   return (
     <>
-      <button type="button" className="flow-link" onClick={() => { setError(""); setOpen(true); }}>
+      <button type="button" className="flow-link" style={{ alignSelf: "flex-start" }} onClick={() => { setError(""); setOpen(true); }}>
         Đăng xuất khỏi mọi thiết bị
       </button>
       <Modal

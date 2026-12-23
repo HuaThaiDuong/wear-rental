@@ -43,8 +43,10 @@ export default function DashboardLayout() {
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
-            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
+            { to: "/staff/timeline", label: "Lịch tồn kho", icon: "list" },
+            { to: "/staff/maintenance", label: "Bảo trì", icon: "list" },
+            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
           ],
         },
       ]
@@ -55,8 +57,10 @@ export default function DashboardLayout() {
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
-            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
+            { to: "/staff/timeline", label: "Lịch tồn kho", icon: "list" },
+            { to: "/staff/maintenance", label: "Bảo trì", icon: "list" },
+            { to: "/staff/products", label: "Sản phẩm", icon: "list" },
           ],
         },
       ];
@@ -79,6 +83,8 @@ export default function DashboardLayout() {
     else if (pathname === "/staff/inventory") crumbTitle = "Kho đồ";
     else if (pathname === "/staff/orders") crumbTitle = "Đơn thuê";
     else if (pathname === "/staff/walk-in") crumbTitle = "Tạo đơn tại quầy";
+    else if (pathname === "/staff/timeline") crumbTitle = "Lịch tồn kho";
+    else if (pathname === "/staff/maintenance") crumbTitle = "Bảo trì";
     else if (pathname === "/staff/products/new") crumbTitle = "Thêm sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/edit$/.test(pathname)) crumbTitle = "Sửa sản phẩm";
     else if (/^\/staff\/products\/[^/]+\/media$/.test(pathname)) crumbTitle = "Ảnh & video";
