@@ -11,6 +11,9 @@ import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
 import AccountListPage from "./pages/admin/AccountListPage.jsx";
 import AccountDetailPage from "./pages/admin/AccountDetailPage.jsx";
 import SettingsPage from "./pages/admin/SettingsPage.jsx";
+import PaymentListPage from "./pages/admin/PaymentListPage.jsx";
+import CustomerListPage from "./pages/staff/CustomerListPage.jsx";
+import CustomerDetailPage from "./pages/staff/CustomerDetailPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
 import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
@@ -115,6 +118,8 @@ export default function App() {
               <Route path="walk-in" element={<WalkInOrderPage />} />
               <Route path="timeline" element={<TimelinePage />} />
               <Route path="maintenance" element={<MaintenancePage />} />
+              <Route path="customers" element={<CustomerListPage />} />
+              <Route path="customers/:id" element={<CustomerDetailPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
@@ -124,6 +129,7 @@ export default function App() {
               <Route index element={<AdminHomePage />} />
               <Route path="accounts" element={<AccountListPage />} />
               <Route path="accounts/:id" element={<AccountDetailPage />} />
+              <Route path="payments" element={<PaymentListPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="*" element={<NotFoundPage />} />
