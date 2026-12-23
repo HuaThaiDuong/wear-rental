@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "../../utils/dates.js";
 
-const OrderLink = ({ row }) => <Link to={`/staff/orders/${row.orderId}`}>{row.orderCode}</Link>;
+// Mở tab mới: rời trang là mất báo cáo, mà nhân viên còn phải xem từng đơn trong danh sách
+const OrderLink = ({ row }) => <Link to={`/staff/orders/${row.orderId}`} target="_blank">{row.orderCode}</Link>;
 
 // Kết quả tự đổi bộ cho các đơn sắp tới (ReassignReport, contract 4.6). Chỉ đóng khi nhân viên bấm:
 // các đơn "Không đổi được" phải gọi khách, mất khối này là phải tìm lại từng đơn
