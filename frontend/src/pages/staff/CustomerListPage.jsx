@@ -3,8 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import Pagination from "../../components/Pagination.jsx";
 import RiskBadge from "../../components/RiskBadge.jsx";
-import { formatDateShort } from "../../utils/dates.js";
-import { formatVND } from "../../utils/format.js";
+import { formatDateTime, formatVND } from "../../utils/format.js";
 import { CUSTOMER_RISK } from "../../utils/orders.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/customers.css";
@@ -125,7 +124,7 @@ export default function CustomerListPage() {
                 <td className="r num">{row.orderCount}</td>
                 <td className="r num">{row.activeCount}</td>
                 <td className="r num">{formatVND(row.totalSpent)}</td>
-                <td>{row.lastOrderAt ? formatDateShort(row.lastOrderAt.slice(0, 10)) : "—"}</td>
+                <td>{row.lastOrderAt ? formatDateTime(row.lastOrderAt) : "—"}</td>
                 <td>
                   <RiskBadge risk={row.risk} flags={row.flags} />
                 </td>
