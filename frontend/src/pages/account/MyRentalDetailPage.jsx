@@ -7,7 +7,7 @@ import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
-import { isAwaitingPickupPayment } from "../../utils/orders.js";
+import { RETURN_CONDITION, isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/my-rentals.css";
 
@@ -17,11 +17,13 @@ const CANCELLED_BY_LABEL = {
   SYSTEM: "Hệ thống",
 };
 
-// Gom các bộ giống nhau (cùng productId, size, color) thành 1 dòng "× N", giữ nguyên thứ tự API
+// Gom các bộ giống nhau (cùng productId, size, color) thành 1 dòng "× N", giữ nguyên thứ tự API.
+// Đơn đã có bộ được trả thì để riêng từng bộ: mỗi bộ có tình trạng và phí riêng
 function groupOrderItems(items) {
   const map = new Map();
+  const separate = items?.some((item) => item.returnedAt);
   for (const item of Array.isArray(items) ? items : []) {
-    const key = `${item.productId}::${item.size ?? ""}::${item.color ?? ""}`;
+    const key = separate ? item.id : `${item.productId}::${item.size ?? ""}::${item.color ?? ""}`;
     const existing = map.get(key);
     if (existing) {
       existing.quantity += 1;
@@ -29,6 +31,7 @@ function groupOrderItems(items) {
     } else {
       map.set(key, {
         ...item,
+        key,
         quantity: 1,
         totalRentalFee: Number(item.rentalFee ?? 0),
       });
@@ -214,7 +217,12 @@ export default function MyRentalDetailPage() {
               <h1>{order.code}</h1>
               <p className="rental-meta">Đặt lúc {formatDateTime(order.createdAt)}</p>
             </div>
-            <OrderStatusBadge status={order.status} awaitingPickup={awaitingPickup} />
+            <span className="status-badges">
+              <OrderStatusBadge status={order.status} awaitingPickup={awaitingPickup} />
+              {order.overdue && (
+                <span className="status-badge status-badge--danger">Quá hạn {order.lateDays} ngày</span>
+              )}
+            </span>
           </div>
 
           {order.canPay && (
@@ -258,6 +266,8 @@ export default function MyRentalDetailPage() {
                 Nhận {formatDate(order.startDate)} – Trả {formatDate(order.endDate)} · {order.rentalDays} ngày
               </strong>
             </p>
+            {order.pickedUpAt && <p>Đã nhận đồ lúc {formatDateTime(order.pickedUpAt)}</p>}
+            {order.returnedAt && <p>Đã trả đủ đồ lúc {formatDateTime(order.returnedAt)}</p>}
             {order.store && (
               <>
                 <p>
@@ -299,7 +309,7 @@ export default function MyRentalDetailPage() {
             {groupedItems.map((group) => (
               <li
                 className="rental-item"
-                key={`${group.productId}-${group.size ?? ""}-${group.color ?? ""}`}
+                key={group.key}
               >
                 {group.thumbnailUrl ? (
                   <img
@@ -319,6 +329,7 @@ export default function MyRentalDetailPage() {
                     Size {group.size}
                     {group.color ? ` · ${group.color}` : ""} · {formatVND(group.pricePerDay)}/ngày
                   </p>
+                  {group.returnedAt && <ReturnInfo item={group} />}
                 </div>
                 <span className="rental-item__price">{formatVND(group.totalRentalFee)}</span>
               </li>
@@ -351,6 +362,9 @@ export default function MyRentalDetailPage() {
             {order.note && <p>Ghi chú: {order.note}</p>}
           </div>
         </section>
+
+        {/* Quyết toán cọc: chỉ có sau khi trả bộ cuối cùng */}
+        {order.depositRefund != null && <Settlement order={order} />}
 
         {/* Khối 5: thao tác */}
         {showActions && (
@@ -444,5 +458,56 @@ export default function MyRentalDetailPage() {
         )}
       </Modal>
     </main>
+  );
+}
+
+// Tình trạng và phí của một bộ đã trả
+function ReturnInfo({ item }) {
+  const condition = RETURN_CONDITION[item.returnCondition] ?? { label: item.returnCondition, tone: "neutral" };
+  return (
+    <div className="rental-return">
+      <p>
+        <span className={`status-badge status-badge--${condition.tone}`}>{condition.label}</span>
+        <span>Trả lúc {formatDateTime(item.returnedAt)}</span>
+      </p>
+      {item.lateFee > 0 && <p>Phí trả trễ {item.lateDays} ngày: {formatVND(item.lateFee)}</p>}
+      {item.damageFee > 0 && (
+        <p>{item.returnCondition === "LOST" ? "Phí mất đồ" : "Phí hư hỏng"}: {formatVND(item.damageFee)}</p>
+      )}
+      {item.inspectionNote && <p>Ghi chú: {item.inspectionNote}</p>}
+    </div>
+  );
+}
+
+function Settlement({ order }) {
+  const done = order.status === "COMPLETED";
+  const extra = order.extraCharge > 0;
+  return (
+    <section className="flow-card rental-card">
+      <h2 className="rental-card__title">Quyết toán tiền cọc</h2>
+      <div className="rental-money">
+        <div className="rental-money__row">
+          <span>Tiền cọc</span>
+          <span>{formatVND(order.depositAmount)}</span>
+        </div>
+        <div className="rental-money__row">
+          <span>Phí trả trễ</span>
+          <span>{formatVND(order.lateFee)}</span>
+        </div>
+        <div className="rental-money__row">
+          <span>Phí hư hỏng, mất đồ</span>
+          <span>{formatVND(order.damageFee)}</span>
+        </div>
+        <div className="rental-money__row rental-money__row--total">
+          <span>{extra ? "Phí thu thêm" : "Cọc hoàn lại"}</span>
+          <span>{formatVND(extra ? order.extraCharge : order.depositRefund)}</span>
+        </div>
+      </div>
+      {!done && (
+        <p className="rental-meta">
+          {extra ? "Cửa hàng sẽ liên hệ để thu khoản này." : "Cửa hàng đang xử lý khoản hoàn cọc này."}
+        </p>
+      )}
+    </section>
   );
 }

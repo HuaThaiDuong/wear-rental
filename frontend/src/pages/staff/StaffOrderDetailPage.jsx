@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
+import OrderEventsTimeline from "../../components/staff/OrderEventsTimeline.jsx";
+import PaymentFields, { EMPTY_PAYMENT, paymentBody } from "../../components/staff/PaymentFields.jsx";
+import PickupModal from "../../components/staff/PickupModal.jsx";
+import ReturnModal from "../../components/staff/ReturnModal.jsx";
+import SwapModal from "../../components/staff/SwapModal.jsx";
 import { ITEM_STATUS } from "../../utils/catalog.js";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
 import {
   ORDER_CHANNEL,
   PAYMENT_METHOD,
+  PAYMENT_PURPOSE,
   PAYMENT_STATUS,
   PAYMENT_TYPE,
+  RETURN_CONDITION,
   isAwaitingPickupPayment,
+  isStaleOrder,
 } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/my-rentals.css";
 import "../../styles/staff-orders.css";
+import "../../styles/staff-order-ops.css";
 
 const CANCELLED_BY_STAFF_VIEW = {
   CUSTOMER: "Khách",
@@ -31,13 +40,16 @@ export default function StaffOrderDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [info, setInfo] = useState("");
+  const [actionError, setActionError] = useState("");
+  const seq = useRef(0); // lần tải ngầm về sau một thao tác thì bỏ, không đè đơn mới bằng đơn cũ
+
+  // Giao, đổi bộ, trả đồ: { type: "pickup" | "swap" | "return", line? }
+  const [modal, setModal] = useState(null);
 
   // Modal xác nhận thu tiền
   const [payOpen, setPayOpen] = useState(false);
-  const [payMethod, setPayMethod] = useState("CASH");
-  const [payRef, setPayRef] = useState("");
+  const [payment, setPayment] = useState(EMPTY_PAYMENT);
   const [payNote, setPayNote] = useState("");
-  const [payFieldErrors, setPayFieldErrors] = useState({});
   const [payError, setPayError] = useState("");
   const [paySubmitting, setPaySubmitting] = useState(false);
 
@@ -49,6 +61,7 @@ export default function StaffOrderDetailPage() {
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   const loadDetail = useCallback(async () => {
+    seq.current++;
     setLoading(true);
     setNotFound(false);
     setLoadError("");
@@ -70,38 +83,60 @@ export default function StaffOrderDetailPage() {
     loadDetail();
   }, [loadDetail]);
 
+  // Tải lại ngầm, không che trang và không đóng hộp thoại đang mở
+  const refresh = async () => {
+    const mine = ++seq.current;
+    try {
+      const data = await api.get(`/staff/orders/${id}`);
+      if (mine === seq.current) setDetail(data);
+    } catch {
+      // Giữ số liệu đang có; thao tác tiếp theo sẽ báo lỗi nếu máy chủ vẫn hỏng
+    }
+  };
+
+  const applyDetail = (updated, message) => {
+    seq.current++;
+    setDetail(updated);
+    setActionError("");
+    setInfo(message);
+  };
+
+  const handleStale = (message) => {
+    setModal(null);
+    setPayOpen(false);
+    setCancelOpen(false);
+    setInfo("");
+    setActionError(`${message}. Đơn vừa được cập nhật ở nơi khác, đã tải lại.`);
+    refresh();
+  };
+
+  const openModal = (next) => {
+    setInfo("");
+    setActionError("");
+    setModal(next);
+  };
+
   const openPayModal = () => {
-    setPayMethod("CASH");
-    setPayRef("");
+    setPayment(EMPTY_PAYMENT);
     setPayNote("");
-    setPayFieldErrors({});
     setPayError("");
     setPayOpen(true);
   };
 
   const handleConfirmPayment = async () => {
     if (paySubmitting) return;
-    const ref = payRef.trim();
-    const note = payNote.trim();
-    const nextErrors = {};
-    if (ref.length > 100) nextErrors.reference = "Mã giao dịch tối đa 100 ký tự";
-    if (note.length > 255) nextErrors.note = "Ghi chú tối đa 255 ký tự";
-    setPayFieldErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
     setPayError("");
     setPaySubmitting(true);
     try {
       const updated = await api.post(`/staff/orders/${id}/confirm-payment`, {
-        method: payMethod,
-        reference: ref || undefined,
-        note: note || undefined,
+        ...paymentBody(payment),
+        note: payNote.trim() || null,
       });
-      setDetail(updated);
+      applyDetail(updated, "Đã xác nhận thu tiền");
       setPayOpen(false);
-      setInfo("Đã xác nhận thu tiền");
     } catch (err) {
-      setPayError(err?.message || "Không thể xác nhận thu tiền");
+      if (isStaleOrder(err)) handleStale(err.message);
+      else setPayError(err?.message || "Không thể xác nhận thu tiền");
     } finally {
       setPaySubmitting(false);
     }
@@ -127,11 +162,11 @@ export default function StaffOrderDetailPage() {
     setCancelSubmitting(true);
     try {
       const updated = await api.post(`/staff/orders/${id}/cancel`, { reason });
-      setDetail(updated);
+      applyDetail(updated, "Đã hủy đơn");
       setCancelOpen(false);
-      setInfo("Đã hủy đơn");
     } catch (err) {
-      setCancelError(err?.message || "Không thể hủy đơn");
+      if (isStaleOrder(err)) handleStale(err.message);
+      else setCancelError(err?.message || "Không thể hủy đơn");
     } finally {
       setCancelSubmitting(false);
     }
@@ -190,23 +225,44 @@ export default function StaffOrderDetailPage() {
           {info}
         </div>
       )}
+      {actionError && (
+        <div className="form-alert" role="alert">
+          {actionError}
+        </div>
+      )}
 
       <div className="so-head">
         <div>
           <div className="so-head__title">
             <h1>{detail.code}</h1>
             <OrderStatusBadge status={detail.status} awaitingPickup={isAwaitingPickupPayment(detail)} />
+            {detail.overdue && (
+              <span className="status-badge status-badge--danger">Quá hạn {detail.lateDays} ngày</span>
+            )}
             <span className="pill p-mute">
               {ORDER_CHANNEL[detail.channel]?.label ?? detail.channel}
             </span>
           </div>
-          <p className="so-head__sub">Tạo lúc {formatDateTime(detail.createdAt)}</p>
+          <p className="so-head__sub">
+            Tạo lúc {formatDateTime(detail.createdAt)}
+            {detail.createdByName && ` bởi ${detail.createdByName}`}
+          </p>
         </div>
 
-        {(detail.canConfirmPayment || detail.canCancel) && (
+        {(detail.canPickup || detail.canReturn || detail.canConfirmPayment || detail.canCancel) && (
           <div className="so-head__actions">
+            {detail.canPickup && (
+              <button type="button" className="btn pri" onClick={() => openModal({ type: "pickup" })}>
+                Giao đồ
+              </button>
+            )}
+            {detail.canReturn && (
+              <button type="button" className="btn pri" onClick={() => openModal({ type: "return" })}>
+                Nhận trả đồ
+              </button>
+            )}
             {detail.canConfirmPayment && (
-              <button type="button" className="btn pri" onClick={openPayModal}>
+              <button type="button" className={detail.canPickup ? "btn" : "btn pri"} onClick={openPayModal}>
                 Xác nhận đã thu tiền
               </button>
             )}
@@ -280,6 +336,14 @@ export default function StaffOrderDetailPage() {
               </p>
             )}
             {detail.paidAt && <p>Đã thanh toán lúc {formatDateTime(detail.paidAt)}</p>}
+            {detail.pickedUpAt && (
+              <p>
+                Đã giao đồ lúc {formatDateTime(detail.pickedUpAt)}
+                {detail.pickedUpByName && ` bởi ${detail.pickedUpByName}`}
+              </p>
+            )}
+            {detail.returnedAt && <p>Trả đủ đồ lúc {formatDateTime(detail.returnedAt)}</p>}
+            {detail.completedAt && <p>Hoàn tất lúc {formatDateTime(detail.completedAt)}</p>}
           </div>
         </section>
       </div>
@@ -299,6 +363,7 @@ export default function StaffOrderDetailPage() {
                   <th>Mã tem</th>
                   <th>Trạng thái bộ</th>
                   <th>Lịch</th>
+                  <th>Tình trạng trả</th>
                   <th className="r">Giá/ngày</th>
                   <th className="r">Tiền thuê</th>
                 </tr>
@@ -328,9 +393,15 @@ export default function StaffOrderDetailPage() {
                       <Link to={`/staff/inventory?q=${encodeURIComponent(item.itemCode)}`}>
                         {item.itemCode}
                       </Link>
+                      {item.canSwap && (
+                        <button type="button" className="btn sm ops-swap-btn" onClick={() => openModal({ type: "swap", line: item })}>
+                          Đổi bộ
+                        </button>
+                      )}
                     </td>
                     <td>{ITEM_STATUS[item.itemStatus] ?? item.itemStatus}</td>
                     <td>{item.active ? "Đang giữ" : "Đã nhả"}</td>
+                    <td><ReturnCell item={item} /></td>
                     <td className="r num">{formatVND(item.pricePerDay)}</td>
                     <td className="r num">{formatVND(item.rentalFee)}</td>
                   </tr>
@@ -356,6 +427,8 @@ export default function StaffOrderDetailPage() {
         </div>
       </section>
 
+      {detail.settlement && <SettlementCard settlement={detail.settlement} status={detail.status} />}
+
       <section className="card">
         <div className="cardh">
           <h2>Thanh toán</h2>
@@ -372,12 +445,14 @@ export default function StaffOrderDetailPage() {
                   <tr>
                     <th>Thời điểm</th>
                     <th>Loại</th>
+                    <th>Mục đích</th>
                     <th>Hình thức</th>
                     <th className="r">Số tiền</th>
                     <th>Trạng thái</th>
                     <th>Mã GD</th>
                     <th>Ghi chú</th>
                     <th>Người ghi</th>
+                    <th>Người xử lý</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -390,6 +465,7 @@ export default function StaffOrderDetailPage() {
                       <tr key={p.id}>
                         <td>{formatDateTime(p.paidAt ?? p.createdAt)}</td>
                         <td>{PAYMENT_TYPE[p.type]?.label ?? p.type}</td>
+                        <td>{PAYMENT_PURPOSE[p.purpose]?.label ?? p.purpose}</td>
                         <td>{PAYMENT_METHOD[p.method]?.label ?? p.method}</td>
                         <td className="r num">
                           {p.type === "REFUND"
@@ -404,6 +480,7 @@ export default function StaffOrderDetailPage() {
                         <td>{p.reference || "—"}</td>
                         <td>{p.note || "—"}</td>
                         <td>{p.createdByName ?? "—"}</td>
+                        <td>{p.processedByName ?? "—"}</td>
                       </tr>
                     );
                   })}
@@ -413,6 +490,52 @@ export default function StaffOrderDetailPage() {
           )}
         </div>
       </section>
+
+      <section className="card">
+        <div className="cardh">
+          <h2>Lịch sử đơn</h2>
+        </div>
+        <div className="card__body">
+          <OrderEventsTimeline events={detail.events} />
+        </div>
+      </section>
+
+      {modal?.type === "pickup" && (
+        <PickupModal
+          order={detail}
+          onClose={() => setModal(null)}
+          onRefresh={refresh}
+          onStale={handleStale}
+          onSwapped={(updated) => applyDetail(updated, "Đã đổi bộ")}
+          onDone={(updated) => {
+            applyDetail(updated, "Đã giao đồ cho khách");
+            setModal(null);
+          }}
+        />
+      )}
+      {modal?.type === "swap" && (
+        <SwapModal
+          orderId={detail.id}
+          line={modal.line}
+          onClose={() => setModal(null)}
+          onStale={handleStale}
+          onSwapped={(updated) => {
+            applyDetail(updated, "Đã đổi bộ");
+            setModal(null);
+          }}
+        />
+      )}
+      {modal?.type === "return" && (
+        <ReturnModal
+          order={detail}
+          onClose={() => setModal(null)}
+          onStale={handleStale}
+          onDone={(updated) => {
+            applyDetail(updated, updated.status === "PICKED_UP" ? "Đã nhận trả một phần đơn" : "Đã nhận trả đủ đồ");
+            setModal(null);
+          }}
+        />
+      )}
 
       <Modal
         open={payOpen}
@@ -449,71 +572,16 @@ export default function StaffOrderDetailPage() {
           </div>
         )}
 
-        <div className="rental-modal-field">
-          <span>Hình thức thanh toán</span>
-          <div style={{ display: "flex", gap: 16 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input
-                type="radio"
-                name="pay-method"
-                value="CASH"
-                checked={payMethod === "CASH"}
-                onChange={() => setPayMethod("CASH")}
-              />
-              Tiền mặt
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <input
-                type="radio"
-                name="pay-method"
-                value="BANK_TRANSFER"
-                checked={payMethod === "BANK_TRANSFER"}
-                onChange={() => setPayMethod("BANK_TRANSFER")}
-              />
-              Chuyển khoản
-            </label>
-          </div>
-        </div>
-
-        <div className="rental-modal-field">
-          <label htmlFor="pay-ref-input">Mã giao dịch</label>
-          <input
-            id="pay-ref-input"
-            type="text"
-            value={payRef}
-            onChange={(e) => {
-              setPayRef(e.target.value);
-              setPayFieldErrors((prev) => ({ ...prev, reference: "" }));
-            }}
-            style={{
-              padding: "8px 12px",
-              border: "1px solid var(--border)",
-              borderRadius: 8,
-              font: "inherit",
-            }}
-          />
-          {payFieldErrors.reference && (
-            <span className="field-error" role="alert">
-              {payFieldErrors.reference}
-            </span>
-          )}
-        </div>
+        <PaymentFields id="pay" value={payment} onChange={setPayment} />
 
         <div className="rental-modal-field">
           <label htmlFor="pay-note-input">Ghi chú</label>
           <textarea
             id="pay-note-input"
+            maxLength={255}
             value={payNote}
-            onChange={(e) => {
-              setPayNote(e.target.value);
-              setPayFieldErrors((prev) => ({ ...prev, note: "" }));
-            }}
+            onChange={(e) => setPayNote(e.target.value)}
           />
-          {payFieldErrors.note && (
-            <span className="field-error" role="alert">
-              {payFieldErrors.note}
-            </span>
-          )}
         </div>
 
         {payError && (
@@ -578,5 +646,47 @@ export default function StaffOrderDetailPage() {
         )}
       </Modal>
     </div>
+  );
+}
+
+// Kết quả kiểm tra một bộ lúc trả
+function ReturnCell({ item }) {
+  if (!item.returnedAt) return "—";
+  const condition = RETURN_CONDITION[item.returnCondition] ?? { label: item.returnCondition, tone: "neutral" };
+  return (
+    <>
+      <span className={`status-badge status-badge--${condition.tone}`}>{condition.label}</span>
+      <span className="sub">{formatDateTime(item.returnedAt)}</span>
+      {item.lateFee > 0 && <span className="sub">Trễ {item.lateDays} ngày: {formatVND(item.lateFee)}</span>}
+      {item.damageFee > 0 && <span className="sub">Phí hư hỏng, mất: {formatVND(item.damageFee)}</span>}
+      {item.inspectionNote && <span className="sub ops-note">{item.inspectionNote}</span>}
+    </>
+  );
+}
+
+function SettlementCard({ settlement: s, status }) {
+  const waiting = status === "RETURNED";
+  return (
+    <section className="card">
+      <div className="cardh">
+        <h2>Quyết toán</h2>
+        <span className={`status-badge status-badge--${waiting ? "warning" : "success"}`}>
+          {waiting ? "Chờ xử lý" : "Đã xong"}
+        </span>
+      </div>
+      <div className="card__body">
+        <dl className="ops-money">
+          <dt>Tiền cọc</dt>
+          <dd>{formatVND(s.deposit)}</dd>
+          <dt>Phí trễ</dt>
+          <dd>{formatVND(s.lateFee)}</dd>
+          <dt>Phí hư hỏng, mất đồ</dt>
+          <dd>{formatVND(s.damageFee)}</dd>
+          <dt className="ops-money__total">{s.extraCharge > 0 ? "Thu thêm của khách" : "Hoàn cọc cho khách"}</dt>
+          <dd className="ops-money__total">{formatVND(s.extraCharge > 0 ? s.extraCharge : s.depositRefund)}</dd>
+        </dl>
+        {waiting && <p className="so-head__sub">Đơn hoàn tất sau khi quản trị xử lý khoản này ở trang Thanh toán.</p>}
+      </div>
+    </section>
   );
 }
