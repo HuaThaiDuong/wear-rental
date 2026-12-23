@@ -30,10 +30,6 @@ export default function ProcessPaymentModal({ open, payment, onClose, onDone }) 
     event.preventDefault();
     if (!payment) return;
     const body = paymentBody(payFields);
-    if (body.method === "BANK_TRANSFER" && !body.reference) {
-      setError("Vui lòng nhập mã giao dịch khi chuyển khoản");
-      return;
-    }
 
     setSubmitting(true);
     setError("");

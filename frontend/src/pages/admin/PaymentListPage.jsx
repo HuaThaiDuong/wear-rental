@@ -125,7 +125,7 @@ export default function PaymentListPage() {
             {data.items.map((row) => {
               const st = PAYMENT_STATUS[row.status] ?? { label: row.status, tone: "neutral" };
               const isRefund = row.type === "REFUND";
-              const canProcess = row.status === "PENDING" && row.method !== "VNPAY";
+              const canProcess = row.status === "PENDING" && ["CASH", "BANK_TRANSFER"].includes(row.method);
               const formattedTime = formatDateTime(row.createdAt);
               const spaceIdx = formattedTime.indexOf(" ");
               const datePart = spaceIdx > 0 ? formattedTime.slice(0, spaceIdx) : formattedTime;
