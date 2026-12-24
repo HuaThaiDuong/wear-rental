@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
+import com.rentwear.notification.AppNotifier;
 import com.rentwear.payment.dto.PaymentDto;
 import com.rentwear.product.Product;
 import com.rentwear.product.ProductItem;
@@ -73,7 +74,7 @@ class PaymentServiceTest {
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
                 policies, expiry, cancellation, mapper, mock(CartService.class),
-                mock(OrderEventService.class), clock);
+                mock(OrderEventService.class), mock(AppNotifier.class), clock);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         VnPayProperties props = new VnPayProperties("TESTCODE", VnPaySignerTest.SECRET, VnPaySignerTest.PAY_URL);
         VnPayProperties empty = new VnPayProperties("", "", VnPaySignerTest.PAY_URL);

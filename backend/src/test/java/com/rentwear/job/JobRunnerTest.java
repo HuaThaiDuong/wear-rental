@@ -32,11 +32,14 @@ import com.rentwear.job.dto.JobStatusDto;
 class JobRunnerTest {
     private static final Instant NOW = Instant.parse("2026-12-24T03:00:00Z");
     private static final String[] ALL =
-            {"EXPIRE_PENDING", "MARK_OVERDUE", "COD_NO_SHOW", "PAID_NO_SHOW", "PRUNE_JOB_RUNS"};
+            {"EXPIRE_PENDING", "MARK_OVERDUE", "COD_NO_SHOW", "PAID_NO_SHOW",
+                    "RETURN_REMINDER", "SEND_EMAILS", "PRUNE_OLD_DATA", "PRUNE_JOB_RUNS"};
 
     private final OrderJobs orderJobs = mock();
+    private final NotificationJobs notificationJobs = mock();
     private final JobRunRepository repository = mock();
-    private final JobRunner runner = new JobRunner(orderJobs, repository, Clock.fixed(NOW, TimeConfig.VIETNAM));
+    private final JobRunner runner = new JobRunner(orderJobs, notificationJobs, repository,
+            Clock.fixed(NOW, TimeConfig.VIETNAM));
     private final List<JobRun> saved = new ArrayList<>();
 
     @BeforeEach
@@ -56,6 +59,9 @@ class JobRunnerTest {
     void oneJobFails_errorLogged_othersStillRun() {
         given(orderJobs.markOverdue()).willThrow(new IllegalStateException("x".repeat(600)));
         given(orderJobs.cancelPaidNoShows()).willReturn(2);
+        given(notificationJobs.remindReturns()).willReturn(3);
+        given(notificationJobs.sendEmails()).willReturn(4);
+        given(notificationJobs.pruneOldData()).willReturn(5);
 
         runner.runAll(JobTrigger.SCHEDULE);
 
@@ -70,7 +76,7 @@ class JobRunnerTest {
             assertThat(r.getMessage()).hasSize(500);
             assertThat(r.getAffected()).isZero();
         });
-        assertThat(saved.get(3).getAffected()).isEqualTo(2);
+        assertThat(saved.subList(3, 7)).extracting(JobRun::getAffected).containsExactly(2, 3, 4, 5);
         verify(repository).deleteStartedBefore(NOW.minusSeconds(7 * 86_400));
     }
 
@@ -94,7 +100,7 @@ class JobRunnerTest {
 
         lastGroupRunIsFresh(false);
         runner.runIfStale();
-        assertThat(saved).hasSize(5);
+        assertThat(saved).hasSize(ALL.length);
     }
 
     /** Lần chạy khác đang dở: bỏ qua ngay, không chờ. */
@@ -116,7 +122,7 @@ class JobRunnerTest {
         finish.countDown();
         first.get(5, TimeUnit.SECONDS);
         verify(orderJobs, times(1)).expirePending();
-        assertThat(saved).hasSize(5);
+        assertThat(saved).hasSize(ALL.length);
     }
 
     @Test

@@ -30,6 +30,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 
 import com.rentwear.config.TimeConfig;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.rental.OrderExpiryService;
 import com.rentwear.rental.RentalDates;
 import com.rentwear.rental.RentalOrder;
@@ -49,6 +51,7 @@ class OrderJobsTest {
     private final OrderExpiryService expiry = mock();
     private final OrderService orderService = mock();
     private final OrderEventService events = mock();
+    private final AppNotifier notifier = mock();
     private final RentalPolicies policies = mock();
     private final PlatformTransactionManager txManager = mock();
     private final OrderJobs jobs;
@@ -56,8 +59,8 @@ class OrderJobsTest {
 
     OrderJobsTest() {
         Clock clock = Clock.fixed(NOW, TimeConfig.VIETNAM);
-        jobs = new OrderJobs(orderRepository, expiry, orderService, events, new RentalDates(clock, policies), policies,
-                clock, txManager);
+        jobs = new OrderJobs(orderRepository, expiry, orderService, events, notifier, new RentalDates(clock, policies),
+                policies, clock, txManager);
     }
 
     @BeforeEach
@@ -117,6 +120,7 @@ class OrderJobsTest {
         assertThat(returned.getOverdueSince()).isNull();
         assertThat(jobs.markOverdue()).isZero();
         verify(events, times(1)).log(1L, OrderEventType.OVERDUE, "Quá hạn trả từ 23/12", null);
+        verify(notifier, times(1)).publish(NotificationKind.ORDER_OVERDUE, 1L);
         verifyNoMoreInteractions(events);
     }
 

@@ -20,6 +20,8 @@ import com.rentwear.maintenance.MaintenanceStatus;
 import com.rentwear.maintenance.MaintenanceTicket;
 import com.rentwear.maintenance.MaintenanceTicketRepository;
 import com.rentwear.maintenance.MaintenanceType;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.product.ProductItem;
 import com.rentwear.product.ProductItemStatus;
@@ -62,6 +64,7 @@ public class ReturnService {
     private final OrderSettlementService settlement;
     private final RentalDates rentalDates;
     private final OrderEventService events;
+    private final AppNotifier notifier;
     private final OrderExpiryService expiry;
     private final TransactionTemplate tx;
     private final Clock clock;
@@ -123,6 +126,7 @@ public class ReturnService {
             if (result.completesOrder()) {
                 settlement.settle(order, staffId, req.settleNow() == null ? null : new SettleNow(
                         PaymentMethod.valueOf(req.settleNow().method()), req.settleNow().reference()));
+                notifier.publish(NotificationKind.ORDER_RETURNED, id);
             }
             return staffOrders.detail(order);
         });

@@ -28,6 +28,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -64,6 +66,7 @@ class MarkPaidTest {
     private final AvailabilityService availability = mock();
     private final RentalPolicies policies = mock();
     private final OrderEventService events = mock();
+    private final AppNotifier notifier = mock();
     private final OrderService service;
     private final Product vest = new Product();
     private RentalOrder order;
@@ -76,7 +79,7 @@ class MarkPaidTest {
         service = new OrderService(orderRepository, mock(CartItemRepository.class), mock(StoreRepository.class),
                 paymentRepository, availability, new RentalDates(clock, policies), policies,
                 mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), events,
-                clock);
+                notifier, clock);
     }
 
     @BeforeEach
@@ -142,6 +145,7 @@ class MarkPaidTest {
         verify(paymentRepository).save(p);
         assertThat(vest.getRentCount()).isEqualTo(9);
         verify(events).log(123L, OrderEventType.PAID, "Khách thanh toán online 4.800.000đ", null);
+        verify(notifier).publish(NotificationKind.ORDER_CONFIRMED, 123L);
     }
 
     @Test
@@ -216,6 +220,7 @@ class MarkPaidTest {
         log.verify(events).log(123L, OrderEventType.PAID, "Khách thanh toán online 2.000đ", null);
         log.verify(events).log(123L, OrderEventType.CANCELLED,
                 "Hệ thống hủy đơn: " + OrderService.LATE_PAYMENT_REASON, null);
+        verify(notifier).publish(NotificationKind.ORDER_CANCELLED, 123L);
         assertThat(vest.getRentCount()).isEqualTo(7);
     }
 
@@ -236,6 +241,7 @@ class MarkPaidTest {
     void calledAgainWithStaleUnpaidPayment_orderAlreadyConfirmed_rentCountOnce() {
         service.markPaid(123L, cash(4_800_000L), false);
         service.markPaid(123L, cash(4_800_000L), false);
+        verify(notifier).publish(NotificationKind.ORDER_CONFIRMED, 123L);
 
         assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
         assertThat(vest.getRentCount()).isEqualTo(9);
@@ -297,6 +303,7 @@ class MarkPaidTest {
         verify(events).log(123L, OrderEventType.PAID,
                 "Khách thanh toán online 4.800.000đ khi đơn đã xác nhận, chờ hoàn lại", null);
         assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.CONFIRMED);
+        verifyNoInteractions(notifier);
     }
 
     @Test

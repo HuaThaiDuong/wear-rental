@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.auth.AuthService;
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.common.ApiException;
+import com.rentwear.mail.PasswordMailer;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.dto.ChangePasswordRequest;
 import com.rentwear.user.dto.MeasurementsDto;
@@ -27,6 +28,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final TokenVersionService tokenVersions;
     private final AuthService authService;
+    private final PasswordMailer passwordMailer;
 
     @Transactional(readOnly = true)
     public UserResponse getMe(Long userId) {
@@ -65,6 +67,7 @@ public class UserService {
         user.setMustChangePassword(false);
         user.setUpdatedAt(Instant.now());
         tokenVersions.bump(userId);
+        passwordMailer.passwordChanged(user);
         return authService.toAuthResponse(user);
     }
 

@@ -6,14 +6,9 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,34 +17,25 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.common.ApiException;
+import com.rentwear.mail.PasswordMailer;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 import com.rentwear.user.UserStatus;
 
+import lombok.RequiredArgsConstructor;
+
 @Service
+@RequiredArgsConstructor
 public class PasswordResetService {
-    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private static final Duration TOKEN_TTL = Duration.ofMinutes(30);
-    private static final DateTimeFormatter VN_TIME = DateTimeFormatter.ofPattern("HH:mm")
-            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     private final SecureRandom secureRandom = new SecureRandom();
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenVersionService tokenVersions;
-    private final String frontendUrl;
-
-    public PasswordResetService(UserRepository userRepository, PasswordResetTokenRepository tokenRepository,
-            PasswordEncoder passwordEncoder, TokenVersionService tokenVersions,
-            @Value("${app.frontend-url}") String frontendUrl) {
-        this.userRepository = userRepository;
-        this.tokenRepository = tokenRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.tokenVersions = tokenVersions;
-        this.frontendUrl = frontendUrl;
-    }
+    private final PasswordMailer passwordMailer;
 
     @Transactional
     public void forgot(ForgotPasswordRequest request) {
@@ -71,6 +57,7 @@ public class PasswordResetService {
         user.setUpdatedAt(now);
         resetToken.setUsedAt(now);
         tokenVersions.bump(user.getId());
+        passwordMailer.passwordChanged(user);
     }
 
     private void createResetLink(User user) {
@@ -87,8 +74,7 @@ public class PasswordResetService {
         resetToken.setExpiresAt(now.plus(TOKEN_TTL));
         tokenRepository.save(resetToken);
 
-        log.info("[DEV] Link đặt lại mật khẩu cho {} (hết hạn {}): {}/reset-password?token={}",
-                user.getEmail(), VN_TIME.format(resetToken.getExpiresAt()), frontendUrl, token);
+        passwordMailer.passwordReset(user, token, resetToken.getExpiresAt());
     }
 
     static String sha256Hex(String value) {

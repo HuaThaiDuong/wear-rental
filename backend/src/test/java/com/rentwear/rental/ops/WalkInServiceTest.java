@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.job.JobRunner;
+import com.rentwear.notification.AppNotifier;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -124,7 +125,7 @@ class WalkInServiceTest {
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class), storeRepository,
                 paymentRepository, availability, dates, policies, expiry, cancellation, mapper,
-                mock(CartService.class), events, clock);
+                mock(CartService.class), events, mock(AppNotifier.class), clock);
         StaffOrderService staffOrders = new StaffOrderService(orderRepository, userRepository, orderService, mapper,
                 expiry, mock(JobRunner.class), tx, em, clock);
         PickupService pickup = new PickupService(orderRepository, userRepository, staffOrders,

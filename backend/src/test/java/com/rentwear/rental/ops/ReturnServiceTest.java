@@ -29,6 +29,8 @@ import com.rentwear.maintenance.MaintenanceStatus;
 import com.rentwear.maintenance.MaintenanceTicket;
 import com.rentwear.maintenance.MaintenanceTicketRepository;
 import com.rentwear.maintenance.MaintenanceType;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentPurpose;
 import com.rentwear.payment.PaymentRepository;
@@ -74,6 +76,7 @@ class ReturnServiceTest {
     private final ItemReassignService reassign = mock();
     private final NextBookingService nextBooking = mock();
     private final OrderEventService events = mock();
+    private final AppNotifier notifier = mock();
     private final RentalPolicies policies = mock();
     private final User staff = new User();
     private final RentalOrder order = new RentalOrder();
@@ -87,7 +90,7 @@ class ReturnServiceTest {
                 new ReturnCalculator(new ReturnFees(policies)), new ItemLocks(itemRepository, mock(EntityManager.class)),
                 reassign, nextBooking,
                 new OrderSettlementService(orderRepository, paymentRepository, userRepository, events, clock),
-                new RentalDates(clock, policies), events, mock(OrderExpiryService.class),
+                new RentalDates(clock, policies), events, notifier, mock(OrderExpiryService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), clock);
     }
 
@@ -196,8 +199,11 @@ class ReturnServiceTest {
             assertThat(t.getCreatedBy()).isSameAs(staff);
         });
         verify(events).log(123L, OrderEventType.ITEM_RETURNED, "Trả 1/2 bộ: 1 tốt, trễ 2 ngày (phí 300.000đ)", STAFF);
+        verify(notifier, never()).publish(any(), any());
 
         giveBack(damaged(502, 300_000L, "Rách lót tay trái"));
+
+        verify(notifier).publish(NotificationKind.ORDER_RETURNED, 123L);
 
         assertThat(order.getStatus()).isEqualTo(RentalOrderStatus.RETURNED);
         assertThat(SettlementDto.from(order))
