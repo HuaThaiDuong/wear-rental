@@ -13,6 +13,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.rental.OrderExpiryService;
 import com.rentwear.rental.RentalDates;
 import com.rentwear.rental.RentalOrder;
@@ -38,18 +40,20 @@ public class OrderJobs {
     private final OrderExpiryService expiry;
     private final OrderService orderService;
     private final OrderEventService events;
+    private final AppNotifier notifier;
     private final RentalDates rentalDates;
     private final RentalPolicies policies;
     private final Clock clock;
     private final TransactionTemplate newTx;
 
     public OrderJobs(RentalOrderRepository orderRepository, OrderExpiryService expiry, OrderService orderService,
-            OrderEventService events, RentalDates rentalDates, RentalPolicies policies, Clock clock,
-            PlatformTransactionManager transactionManager) {
+            OrderEventService events, AppNotifier notifier, RentalDates rentalDates, RentalPolicies policies,
+            Clock clock, PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.expiry = expiry;
         this.orderService = orderService;
         this.events = events;
+        this.notifier = notifier;
         this.rentalDates = rentalDates;
         this.policies = policies;
         this.clock = clock;
@@ -75,6 +79,7 @@ public class OrderJobs {
             order.setOverdueSince(since);
             order.setUpdatedAt(Instant.now(clock));
             events.log(order.getId(), OrderEventType.OVERDUE, "Quá hạn trả từ " + since.format(DAY_MONTH), null);
+            notifier.publish(NotificationKind.ORDER_OVERDUE, order.getId());
             return true;
         });
     }

@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.job.JobRunner;
+import com.rentwear.notification.AppNotifier;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -105,7 +106,7 @@ class StaffOrderServiceTest {
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
                 policies, expiry, cancellation, mapper, mock(CartService.class),
-                mock(OrderEventService.class), clock);
+                mock(OrderEventService.class), mock(AppNotifier.class), clock);
         service = new StaffOrderService(orderRepository, userRepository, orderService, mapper, expiry, jobRunner,
                 new TransactionTemplate(txManager), em, clock);
     }

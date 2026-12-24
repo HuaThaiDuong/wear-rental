@@ -40,7 +40,8 @@ public class JobRunner {
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile Instant nextRunAt;
 
-    public JobRunner(OrderJobs orderJobs, JobRunRepository jobRunRepository, Clock clock) {
+    public JobRunner(OrderJobs orderJobs, NotificationJobs notificationJobs, JobRunRepository jobRunRepository,
+            Clock clock) {
         this.jobRunRepository = jobRunRepository;
         this.clock = clock;
         this.nextRunAt = Instant.now(clock).plusMillis(INITIAL_DELAY_MS);
@@ -48,6 +49,9 @@ public class JobRunner {
         jobs.put("MARK_OVERDUE", orderJobs::markOverdue);
         jobs.put("COD_NO_SHOW", orderJobs::cancelUnpaidNoShows);
         jobs.put("PAID_NO_SHOW", orderJobs::cancelPaidNoShows);
+        jobs.put("RETURN_REMINDER", notificationJobs::remindReturns);
+        jobs.put("SEND_EMAILS", notificationJobs::sendEmails);
+        jobs.put("PRUNE_OLD_DATA", notificationJobs::pruneOldData);
         jobs.put(PRUNE_JOB_RUNS, () -> jobRunRepository.deleteStartedBefore(Instant.now(clock).minus(KEEP_RUNS)));
     }
 

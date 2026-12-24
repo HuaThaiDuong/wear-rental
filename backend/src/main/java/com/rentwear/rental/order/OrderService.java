@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -69,7 +71,7 @@ import lombok.RequiredArgsConstructor;
 public class OrderService {
     static final int MAX_LIMIT = 50;
     private static final String OVERLAP_CONSTRAINT = "ex_rental_item_no_overlap";
-    static final String LATE_PAYMENT_REASON = "Thanh toán sau khi hết giờ giữ đồ, đồ đã có người khác đặt";
+    public static final String LATE_PAYMENT_REASON = "Thanh toán sau khi hết giờ giữ đồ, đồ đã có người khác đặt";
     private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
 
     private final RentalOrderRepository orderRepository;
@@ -84,6 +86,7 @@ public class OrderService {
     private final OrderMapper mapper;
     private final CartService cartService;
     private final OrderEventService events;
+    private final AppNotifier notifier;
     private final Clock clock;
 
     /** Checkout đúng 9 bước contract 7.1, một transaction. */
@@ -281,6 +284,7 @@ public class OrderService {
         order.setUpdatedAt(now);
         addRentCount(order, 1);
         events.log(id, OrderEventType.PAY_ON_PICKUP, "Khách chọn thanh toán khi nhận đồ", null);
+        notifier.publish(NotificationKind.ORDER_CONFIRMED, id);
         return mapper.toDto(order, now);
     }
 
@@ -404,6 +408,7 @@ public class OrderService {
             }
             throw e;
         }
+        notifier.publish(NotificationKind.ORDER_CONFIRMED, orderId);
         return order;
     }
 
@@ -428,9 +433,13 @@ public class OrderService {
         perProduct.forEach((p, n) -> p.setRentCount((int) Math.max(0, p.getRentCount() + delta * n)));
     }
 
-    /** Đơn → CANCELLED, nhả lịch mọi bộ; refund > 0 thì thêm dòng REFUND PENDING. */
+    /**
+     * Đơn → CANCELLED, nhả lịch mọi bộ; refund > 0 thì thêm dòng REFUND PENDING. Báo khách, trừ khi khách tự hủy đơn chưa
+     * xác nhận.
+     */
     private void close(RentalOrder order, CancelledBy by, String reason, long fee, long refund,
             OrderEventType event, Long actorId, Instant now) {
+        boolean notify = by != CancelledBy.CUSTOMER || order.getStatus() == RentalOrderStatus.CONFIRMED;
         order.setStatus(RentalOrderStatus.CANCELLED);
         order.setCancelledAt(now);
         order.setCancelledBy(by);
@@ -449,6 +458,9 @@ public class OrderService {
         };
         events.log(order.getId(), event, who + (reason == null ? "" : ": " + reason)
                 + (fee > 0 ? " (phí hủy " + OrderEventService.vnd(fee) + ")" : ""), actorId);
+        if (notify) {
+            notifier.publish(NotificationKind.ORDER_CANCELLED, order.getId());
+        }
     }
 
     /** Dòng REFUND BANK_TRANSFER PENDING, Iter3 (Payment List) chuyển tiền. */

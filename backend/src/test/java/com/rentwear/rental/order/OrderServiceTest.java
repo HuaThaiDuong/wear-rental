@@ -28,6 +28,8 @@ import org.springframework.http.HttpStatus;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
+import com.rentwear.notification.AppNotifier;
+import com.rentwear.notification.NotificationKind;
 import com.rentwear.payment.Payment;
 import com.rentwear.payment.PaymentMethod;
 import com.rentwear.payment.PaymentPurpose;
@@ -74,6 +76,7 @@ class OrderServiceTest {
     private final OrderExpiryService expiry = mock();
     private final RentalPolicies policies = mock();
     private final OrderEventService events = mock();
+    private final AppNotifier notifier = mock();
     private final OrderService service;
     private final Product vest = new Product();
 
@@ -84,7 +87,7 @@ class OrderServiceTest {
                 cancellation);
         service = new OrderService(orderRepository, cartItemRepository, storeRepository, paymentRepository,
                 availability, new RentalDates(clock, policies), policies, expiry, cancellation, mapper,
-                mock(CartService.class), events, clock);
+                mock(CartService.class), events, notifier, clock);
     }
 
     @BeforeEach
@@ -313,6 +316,15 @@ class OrderServiceTest {
         assertThat(o.getStatus()).isEqualTo(RentalOrderStatus.CANCELLED);
         assertThat(o.getItems()).allSatisfy(i -> assertThat(i.getActive()).isFalse());
         verify(paymentRepository, never()).save(any());
+        // Khách tự hủy đơn chưa xác nhận: không báo ai
+        verify(notifier, never()).publish(any(), any());
+    }
+
+    @Test
+    void cancel_staffCancelsPendingOrder_customerNotified() {
+        service.cancel(placed(RentalOrderStatus.PENDING_PAYMENT, START), CancelledBy.STAFF, "Hết đồ", true, 2L);
+
+        verify(notifier).publish(NotificationKind.ORDER_CANCELLED, 123L);
     }
 
     @Test
@@ -332,6 +344,7 @@ class OrderServiceTest {
         service.cancel(o, CancelledBy.STAFF, "Khách gọi điện báo hủy", true, 2L);
 
         verify(events).log(123L, OrderEventType.CANCELLED, "Nhân viên hủy đơn: Khách gọi điện báo hủy", 2L);
+        verify(notifier).publish(NotificationKind.ORDER_CANCELLED, 123L);
 
         assertThat(o.getCancelFee()).isZero();
         assertThat(o.getRefundAmount()).isEqualTo(4_800_000L);
@@ -408,6 +421,7 @@ class OrderServiceTest {
 
         OrderDto dto = service.payOnPickup(USER, 123L);
 
+        verify(notifier).publish(NotificationKind.ORDER_CONFIRMED, 123L);
         InOrder calls = inOrder(expiry, orderRepository);
         calls.verify(expiry).expireOverdue();
         calls.verify(orderRepository).findWithLockById(123L);
@@ -506,6 +520,8 @@ class OrderServiceTest {
         unpaidPickup(LocalDate.parse("2026-12-17"), cash);
 
         OrderDto dto = service.cancelMine(USER, 123L, null);
+
+        verify(notifier).publish(NotificationKind.ORDER_CANCELLED, 123L);
 
         assertThat(dto.status()).isEqualTo(RentalOrderStatus.CANCELLED);
         assertThat(dto.cancelFee()).isZero();
