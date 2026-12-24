@@ -96,7 +96,10 @@ public class OrderJobs {
         });
     }
 
-    /** PAID_NO_SHOW: đã thu tiền, quá ngày trả mà khách không tới. Giữ NO_SHOW_FEE_PERCENT tiền thuê, hoàn phần còn lại. */
+    /**
+     * PAID_NO_SHOW: đã thu tiền, quá ngày trả mà khách không tới. Giữ NO_SHOW_FEE_PERCENT tiền thuê thực thu, hoàn phần
+     * còn lại.
+     */
     public int cancelPaidNoShows() {
         LocalDate today = rentalDates.today();
         int percent = policies.noShowFeePercent();
@@ -105,7 +108,7 @@ public class OrderJobs {
                     || !order.getEndDate().isBefore(today)) {
                 return false;
             }
-            long fee = order.getRentalFee() * percent / 100 / 1000 * 1000;
+            long fee = order.getNetRentalFee() * percent / 100 / 1000 * 1000;
             orderService.cancelNoShow(order, PAID_REASON, fee, order.getTotalAmount() - fee);
             return true;
         });

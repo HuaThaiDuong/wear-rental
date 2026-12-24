@@ -34,7 +34,7 @@ class DashboardQueries {
 
     RevenueDto revenue(LocalDate from, LocalDate to) {
         Tuple t = one(between("""
-                SELECT (SELECT coalesce(sum(rental_fee), 0) FROM rental_orders
+                SELECT (SELECT coalesce(sum(rental_fee - discount_amount), 0) FROM rental_orders
                         WHERE picked_up_at >= :start AND picked_up_at < :end) AS rental,
                        (SELECT coalesce(sum(late_fee), 0) FROM rental_order_items
                         WHERE returned_at >= :start AND returned_at < :end) AS late,
@@ -76,10 +76,14 @@ class DashboardQueries {
                 .toList();
     }
 
-    /** 5 sản phẩm có nhiều bộ được giao nhất trong khoảng; bằng nhau thì tiền thuê nhiều hơn trước. */
+    /**
+     * 5 sản phẩm có nhiều bộ được giao nhất trong khoảng; bằng nhau thì tiền thuê nhiều hơn trước. Giảm giá của đơn chia
+     * cho từng dòng theo tỷ lệ tiền thuê (chia nguyên, có thể lệch vài đồng so với revenue).
+     */
     List<ProductCount> topProducts(LocalDate from, LocalDate to) {
         return rows(between("""
-                SELECT p.id, p.name, count(*) AS items, sum(i.rental_fee) AS revenue
+                SELECT p.id, p.name, count(*) AS items,
+                       sum(i.rental_fee - o.discount_amount * i.rental_fee / o.rental_fee) AS revenue
                 FROM rental_order_items i JOIN rental_orders o ON o.id = i.order_id
                      JOIN products p ON p.id = i.product_id
                 WHERE o.picked_up_at >= :start AND o.picked_up_at < :end

@@ -82,10 +82,18 @@ public class RentalOrder {
     @Column(name = "rental_fee", nullable = false)
     private Long rentalFee;
 
+    // Mã giảm giá đã áp (V24); NULL: không dùng mã
+    @Column(name = "voucher_code", length = 20)
+    private String voucherCode;
+
+    // Chỉ giảm tiền thuê, không đụng tới cọc. DB có CHECK 0 ≤ discount_amount ≤ rental_fee
+    @Column(name = "discount_amount", nullable = false)
+    private Long discountAmount = 0L;
+
     @Column(name = "deposit_amount", nullable = false)
     private Long depositAmount;
 
-    // DB có CHECK total_amount = rental_fee + deposit_amount
+    // DB có CHECK total_amount = rental_fee - discount_amount + deposit_amount
     @Column(name = "total_amount", nullable = false)
     private Long totalAmount;
 
@@ -164,6 +172,11 @@ public class RentalOrder {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @BatchSize(size = 50)
     private List<RentalOrderItem> items = new ArrayList<>();
+
+    /** Tiền thuê thực thu. Mọi phí tính theo tiền thuê (hủy, không tới nhận) dùng số này, không dùng rentalFee. */
+    public long getNetRentalFee() {
+        return rentalFee - discountAmount;
+    }
 
     /** Đơn trả khi nhận đồ (COD) đã giữ chỗ nhưng chưa thu tiền. */
     public boolean isAwaitingPickupPayment() {

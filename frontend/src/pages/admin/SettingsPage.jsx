@@ -43,6 +43,10 @@ const GROUPS = [
     title: "Nhắc việc",
     codes: ["RETURN_REMINDER_DAYS"],
   },
+  {
+    title: "Lịch thử đồ",
+    codes: ["FITTING_SLOT_CAPACITY", "FITTING_WINDOW_DAYS"],
+  },
 ];
 
 const UNIT_SHORT = {
@@ -50,6 +54,7 @@ const UNIT_SHORT = {
   HOUR: "giờ",
   MINUTE: "phút",
   COUNT: "đơn",
+  PERSON: "khách",
   PERCENT: "%",
   VND: "đ",
 };

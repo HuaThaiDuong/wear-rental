@@ -72,7 +72,7 @@ public class OrderMapper {
         return new OrderDto(o.getId(), OrderCodes.format(o.getId()), o.getStatus(), o.getChannel(),
                 StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
                 o.getCustomerName(), o.getCustomerPhone(), o.getNote(),
-                o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
+                o.getRentalFee(), o.getVoucherCode(), o.getDiscountAmount(), o.getDepositAmount(), o.getTotalAmount(),
                 o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt(),
                 o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
                 o.getPickedUpAt(), o.getReturnedAt(), o.getCompletedAt(), lateDays > 0, lateDays,

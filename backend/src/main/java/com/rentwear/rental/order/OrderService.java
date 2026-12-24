@@ -144,7 +144,8 @@ public class OrderService {
 
     /**
      * Dựng dòng đơn (chụp giá hiện tại), tổng tiền, cửa hàng rồi lưu đơn PENDING_PAYMENT, giữ lịch các bộ đã chọn.
-     * Dùng chung cho đặt online và đơn tại quầy (Iter3 5.4): người gọi điền sẵn khách, kênh, ghi chú, tự ghi event CREATED.
+     * Dùng chung cho đặt online và đơn tại quầy (Iter3 5.4): người gọi điền sẵn khách, kênh, ghi chú, mã giảm giá
+     * (voucherCode, discountAmount), tự ghi event CREATED.
      * Gọi trong transaction. Bộ vừa bị đơn khác giữ → 409 ITEMS_UNAVAILABLE, transaction hỏng, không chạy thêm SQL.
      */
     public void place(RentalOrder order, List<Picked> picked, LocalDate start, LocalDate end, int days) {
@@ -167,7 +168,7 @@ public class OrderService {
         order.setRentalDays(days);
         order.setRentalFee(rentalFee);
         order.setDepositAmount(deposit);
-        order.setTotalAmount(rentalFee + deposit);
+        order.setTotalAmount(order.getNetRentalFee() + deposit);
         order.setStatus(RentalOrderStatus.PENDING_PAYMENT);
         order.setHoldExpiresAt(now.plus(Duration.ofMinutes(policies.holdMinutes())));
         order.setCreatedAt(now);

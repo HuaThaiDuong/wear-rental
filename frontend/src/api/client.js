@@ -30,7 +30,8 @@ export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
-async function request(method, path, body) {
+// Gắn token, gửi, đổi mọi lỗi thành ApiError. Trả Response thành công, nơi gọi tự đọc nội dung
+async function send(method, path, body) {
   const headers = {};
   const init = { method, headers };
 
@@ -51,8 +52,7 @@ async function request(method, path, body) {
     throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ");
   }
 
-  if (res.status === 204) return null;
-  if (res.ok) return res.json();
+  if (res.ok) return res;
 
   let code = "UNKNOWN";
   let message = `Lỗi ${res.status}`;
@@ -74,12 +74,31 @@ async function request(method, path, body) {
   throw new ApiError(res.status, code, message);
 }
 
+async function request(method, path, body) {
+  const res = await send(method, path, body);
+  return res.status === 204 ? null : res.json();
+}
+
+// Tải file có token (Excel, PDF): thẻ <a href> thường không gửi được header Authorization
+async function download(path, filename) {
+  const res = await send("GET", path);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const api = {
   get: (path) => request("GET", path),
   post: (path, body) => request("POST", path, body),
   put: (path, body) => request("PUT", path, body),
   patch: (path, body) => request("PATCH", path, body),
   del: (path) => request("DELETE", path),
+  download,
 };
 
 // Giữ export apiGet cho các component ở trang chủ đang dùng

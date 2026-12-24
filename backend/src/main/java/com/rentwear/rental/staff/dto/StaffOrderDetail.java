@@ -34,6 +34,8 @@ public record StaffOrderDetail(
         String customerEmail,
         String note,
         Long rentalFee,
+        String voucherCode,
+        Long discountAmount,
         Long depositAmount,
         Long totalAmount,
         Instant holdExpiresAt,

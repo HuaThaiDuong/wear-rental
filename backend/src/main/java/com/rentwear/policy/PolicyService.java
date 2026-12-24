@@ -15,7 +15,8 @@ public class PolicyService {
     private final RentalPolicyRepository rentalPolicyRepository;
 
     // Cài đặt nội bộ của cửa hàng, không phải chính sách cho khách
-    private static final Set<String> INTERNAL = Set.of("RETURN_REMINDER_DAYS");
+    private static final Set<String> INTERNAL = Set.of("RETURN_REMINDER_DAYS",
+            "FITTING_SLOT_CAPACITY", "FITTING_WINDOW_DAYS");
 
     /** API public /api/policies. */
     @Transactional(readOnly = true)
