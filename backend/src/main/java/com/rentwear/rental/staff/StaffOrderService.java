@@ -210,7 +210,7 @@ public class StaffOrderService {
         return new StaffOrderDetail(o.getId(), OrderCodes.format(o.getId()), st, o.getChannel(),
                 StoreDto.from(o.getStore()), o.getStartDate(), o.getEndDate(), o.getRentalDays(),
                 o.getUserId(), o.getCustomerName(), o.getCustomerPhone(), o.getCustomerEmail(), o.getNote(),
-                o.getRentalFee(), o.getDepositAmount(), o.getTotalAmount(),
+                o.getRentalFee(), o.getVoucherCode(), o.getDiscountAmount(), o.getDepositAmount(), o.getTotalAmount(),
                 o.getHoldExpiresAt(), o.isPayOnPickup(), o.getPaidAt(), o.getCreatedAt(),
                 o.getCancelledAt(), o.getCancelledBy(), o.getCancelReason(), o.getCancelFee(), o.getRefundAmount(),
                 o.getPickedUpAt(), o.getReturnedAt(), o.getCompletedAt(), lateDays > 0, lateDays,

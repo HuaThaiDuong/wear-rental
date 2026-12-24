@@ -53,6 +53,7 @@ export const PAYMENT_STATUS = {
 
 export const PAYMENT_PURPOSE = {
   RENTAL: { label: "Tiền thuê + cọc" },
+  EXTENSION: { label: "Tiền gia hạn" },
   EXTRA_FEE: { label: "Phí vượt cọc" },
   DEPOSIT_REFUND: { label: "Hoàn cọc" },
   CANCEL_REFUND: { label: "Hoàn tiền hủy" },
@@ -85,6 +86,8 @@ export const ORDER_EVENT = {
   NO_SHOW: { label: "Không tới nhận", tone: "danger" },
   REFUND_PROCESSED: { label: "Đã hoàn tiền", tone: "success" },
   EXTRA_FEE_COLLECTED: { label: "Đã thu thêm phí", tone: "success" },
+  EXTENDED: { label: "Gia hạn", tone: "success" },
+  EXTENSION_FAILED: { label: "Gia hạn không thành công", tone: "danger" },
 };
 
 export const MAINTENANCE_TYPE = {
@@ -112,6 +115,27 @@ export const JOB_LABEL = {
   COD_NO_SHOW: { label: "Hủy COD không tới nhận" },
   PAID_NO_SHOW: { label: "Hủy đơn không tới nhận" },
   PRUNE_JOB_RUNS: { label: "Dọn nhật ký" },
+  RETURN_REMINDER: { label: "Nhắc trả đồ" },
+  SEND_EMAILS: { label: "Gửi email" },
+  PRUNE_OLD_DATA: { label: "Dọn dữ liệu cũ" },
+};
+
+// ---------- Iter4 (contract 4.2, 4.5) ----------
+
+export const EXTENSION_STATUS = {
+  PENDING: { label: "Chờ thanh toán", tone: "warning" },
+  APPLIED: { label: "Đã gia hạn", tone: "success" },
+  EXPIRED: { label: "Hết hạn thanh toán", tone: "neutral" },
+  CANCELLED: { label: "Đã hủy", tone: "neutral" },
+  FAILED: { label: "Không gia hạn được", tone: "danger" },
+};
+
+// Lịch thử đồ
+export const FITTING_STATUS = {
+  BOOKED: { label: "Đã đặt", tone: "info" },
+  DONE: { label: "Đã thử", tone: "success" },
+  NO_SHOW: { label: "Không tới", tone: "danger" },
+  CANCELLED: { label: "Đã hủy", tone: "neutral" },
 };
 
 // "RW000123" → 123 (backend OrderCodes: "RW" + id đệm đủ 6 số); sai dạng → null

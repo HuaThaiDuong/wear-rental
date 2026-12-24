@@ -26,6 +26,8 @@ public record OrderDto(
         String customerPhone,
         String note,
         Long rentalFee,
+        String voucherCode,
+        Long discountAmount,
         Long depositAmount,
         Long totalAmount,
         Instant holdExpiresAt,

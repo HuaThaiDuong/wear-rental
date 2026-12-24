@@ -1,0 +1,36 @@
+package com.rentwear.audit;
+
+/** Thao tác được ghi nhật ký (contract Iter4 3.13). Đơn, cài đặt, job đã có lịch sử riêng nên không ở đây. */
+public enum AuditAction {
+    /** Chỉ STAFF, ADMIN. */
+    LOGIN_SUCCESS,
+    /** Một email vừa bị khóa tạm vì sai mật khẩu nhiều lần. */
+    LOGIN_LOCKED,
+    PASSWORD_CHANGED,
+    PASSWORD_RESET,
+    ACCOUNT_CREATED,
+    ACCOUNT_ROLE_CHANGED,
+    ACCOUNT_LOCKED,
+    ACCOUNT_UNLOCKED,
+    ACCOUNT_PASSWORD_ISSUED,
+    PRODUCT_CREATED,
+    PRODUCT_UPDATED,
+    PRODUCT_STATUS_CHANGED,
+    PRODUCT_ITEMS_ADDED,
+    PRODUCT_ITEM_STATUS_CHANGED,
+    PRODUCT_MEDIA_CHANGED,
+    CATEGORY_CREATED,
+    CATEGORY_UPDATED,
+    CATEGORY_DELETED,
+    OCCASION_CREATED,
+    OCCASION_UPDATED,
+    OCCASION_DELETED,
+    VOUCHER_CREATED,
+    VOUCHER_UPDATED,
+    VOUCHER_TOGGLED,
+    VOUCHER_DELETED,
+    REPORT_EXPORTED,
+    SIZE_CHART_UPDATED,
+    REVIEW_HIDDEN,
+    REVIEW_SHOWN
+}

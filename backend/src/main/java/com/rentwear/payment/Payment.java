@@ -3,6 +3,7 @@ package com.rentwear.payment;
 import java.time.Instant;
 
 import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.extension.OrderExtension;
 import com.rentwear.user.User;
 
 import jakarta.persistence.Column;
@@ -44,6 +45,11 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PaymentPurpose purpose;
+
+    // Yêu cầu gia hạn của khoản tiền; bắt buộc với khoản EXTENSION (DB có CHECK)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "extension_id")
+    private OrderExtension extension;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

@@ -3,7 +3,10 @@ package com.rentwear.dashboard;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -13,6 +16,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -46,7 +50,12 @@ import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.security.SecurityConfig;
 import com.rentwear.security.TokenVersionService;
 
-// SQL của DashboardQueries so với số tính tay trên Postgres ở state/h9/skills/check.sh
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
+import jakarta.persistence.Tuple;
+
+// SQL của DashboardQueries so với số tính tay trên Postgres ở state/h9/skills/check.sh, đơn có giảm giá ở
+// state/d13/skills/check.sh
 @WebMvcTest(value = {AdminDashboardController.class, StaffDashboardController.class},
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
@@ -116,6 +125,24 @@ class AdminDashboardServiceTest {
         assertThat(d.ordersByChannel()).containsExactly(entry(OrderChannel.ONLINE, 3L),
                 entry(OrderChannel.WALK_IN, 4L));
         assertThat(d.topProducts()).containsExactly(new TopProduct(4L, "Vest", "a.webp", 6, 5_400_000));
+    }
+
+    @Test
+    void revenueAndTopProducts_sqlUsesNetRentalFee() {
+        EntityManager em = mock();
+        Query query = mock(Query.class, RETURNS_SELF);
+        given(em.createNativeQuery(any(String.class), eq(Tuple.class))).willReturn(query);
+        Tuple row = mock();
+        given(row.get(any(String.class))).willReturn(BigDecimal.ONE);
+        given(query.getSingleResult()).willReturn(row);
+        given(query.getResultList()).willReturn(List.of());
+        DashboardQueries real = new DashboardQueries(em);
+
+        assertThat(real.revenue(TODAY, TODAY).total()).isEqualTo(4);
+        verify(em).createNativeQuery(contains("sum(rental_fee - discount_amount)"), eq(Tuple.class));
+        real.topProducts(TODAY, TODAY);
+        verify(em).createNativeQuery(contains("sum(i.rental_fee - o.discount_amount * i.rental_fee / o.rental_fee)"),
+                eq(Tuple.class));
     }
 
     @Test

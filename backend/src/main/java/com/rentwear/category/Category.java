@@ -39,6 +39,10 @@ public class Category {
     @Column(name = "icon_url", length = 500)
     private String iconUrl;
 
+    // Lưu ý chọn size, hiện dưới bảng size (V24)
+    @Column(name = "size_note", length = 500)
+    private String sizeNote;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 

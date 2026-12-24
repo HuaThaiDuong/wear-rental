@@ -161,6 +161,20 @@ class OrderJobsTest {
         verifyNoInteractions(events);
     }
 
+    @Test
+    void paidNoShow_discountedOrder_feeOnNetRentalFee() {
+        RentalOrder o = order(1, RentalOrderStatus.CONFIRMED, -3, -1);
+        o.setVoucherCode("CHAOBAN");
+        o.setDiscountAmount(234_567L);
+        o.setTotalAmount(4_000_000L);
+        given(policies.noShowFeePercent()).willReturn(50);
+
+        assertThat(jobs.cancelPaidNoShows()).isEqualTo(1);
+
+        // 50% của 1.000.000 thực thu, không phải của 1.234.567
+        verify(orderService).cancelNoShow(o, "Khách không tới nhận đồ", 500_000, 3_500_000);
+    }
+
     /** 250 đơn không còn hợp lệ: đi hết 3 lô rồi dừng, không lấy lại mãi; mỗi lô một transaction REQUIRES_NEW. */
     @Test
     void batches_moveForwardEvenWhenNothingChanges() {

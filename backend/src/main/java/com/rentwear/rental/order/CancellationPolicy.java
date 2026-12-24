@@ -23,7 +23,7 @@ import lombok.RequiredArgsConstructor;
  * - PENDING_PAYMENT: hủy lúc nào cũng được, chưa trả tiền nên phí 0, hoàn 0
  * - CONFIRMED trả khi nhận đồ, chưa thu tiền: phí 0, hoàn 0, nhưng vẫn chỉ hủy được khi hôm nay < ngày nhận
  * - CONFIRMED, hôm nay (giờ VN) < ngày nhận: mốc freeUntil = 0h ngày nhận (giờ VN) − FREE_CANCEL_HOURS.
- *   Tới mốc: phí 0. Sau mốc: phí = rentalFee × CANCEL_FEE_PERCENT / 100, làm tròn xuống nghìn. Hoàn = tổng − phí
+ *   Tới mốc: phí 0. Sau mốc: phí = netRentalFee × CANCEL_FEE_PERCENT / 100, làm tròn xuống nghìn. Hoàn = tổng − phí
  * - Còn lại: không hủy được
  */
 @Component
@@ -44,7 +44,7 @@ public class CancellationPolicy {
             return new CancellationDto(true, freeUntil, 0L, 0L);
         }
         long fee = now.isAfter(freeUntil)
-                ? order.getRentalFee() * policies.cancelFeePercent() / 100 / 1000 * 1000
+                ? order.getNetRentalFee() * policies.cancelFeePercent() / 100 / 1000 * 1000
                 : 0;
         return new CancellationDto(true, freeUntil, fee, order.getTotalAmount() - fee);
     }

@@ -139,6 +139,7 @@ public class AdminPaymentService {
             case DEPOSIT_REFUND -> "Hoàn cọc";
             case CANCEL_REFUND -> "Hoàn tiền hủy";
             case OVERPAY_REFUND -> "Hoàn tiền trả thừa";
+            case EXTENSION -> "Tiền gia hạn";
             case EXTRA_FEE, RENTAL -> "Thu thêm";
         };
     }

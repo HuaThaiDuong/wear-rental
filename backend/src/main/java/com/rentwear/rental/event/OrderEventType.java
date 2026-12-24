@@ -18,5 +18,8 @@ public enum OrderEventType {
     OVERDUE,
     NO_SHOW,
     REFUND_PROCESSED,
-    EXTRA_FEE_COLLECTED
+    EXTRA_FEE_COLLECTED,
+    EXTENDED,
+    /** Đã trả tiền gia hạn nhưng không xếp được lịch. */
+    EXTENSION_FAILED
 }
