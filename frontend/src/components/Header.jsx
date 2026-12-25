@@ -1,37 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { homePathFor } from "../auth/redirect.js";
 import { useCart } from "../cart/CartContext.jsx";
 import { toQuery } from "../utils/query.js";
+import useDismiss from "../utils/useDismiss.js";
 import Icon from "./Icon.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 import usthLogo from "../assets/usth-logo.png";
-
-// Đóng popup (setOpen(false)) khi bấm ra ngoài ref hoặc nhấn phím Escape
-function useDismiss(open, ref, setOpen) {
-  useEffect(() => {
-    if (!open) return;
-
-    const handleMouseDown = (event) => {
-      if (ref.current && !ref.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open, ref, setOpen]);
-}
 
 // Ô tìm ở giữa Header (ẩn dưới 1024px). key: URL đổi từ khóa thì ô hiện đúng từ khóa đó
 function HeaderSearch() {
@@ -161,6 +138,7 @@ export default function Header() {
               {count > 0 && <span className="cart-icon__count">{count}</span>}
             </Link>
           )}
+          {!loading && user && <NotificationBell />}
           {!loading && (
             user ? (
               <div className="user-menu" ref={menuRef}>
