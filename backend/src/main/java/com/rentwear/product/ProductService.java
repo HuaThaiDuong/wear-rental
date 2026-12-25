@@ -130,7 +130,8 @@ public class ProductService {
         return PageResponse.of(new PageImpl<>(toCards(found.getContent()), found.getPageable(), found.getTotalElements()));
     }
 
-    private List<ProductCardDto> toCards(List<Product> products) {
+    /** Dựng thẻ theo đúng thứ tự products. Gọi trong transaction. Trang yêu thích dùng lại. */
+    public List<ProductCardDto> toCards(List<Product> products) {
         if (products.isEmpty()) {
             return List.of();
         }
