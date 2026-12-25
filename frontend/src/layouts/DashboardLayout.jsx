@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import NotificationBell from "../components/NotificationBell.jsx";
 import "../styles/dashboard.css";
 
 // Chép path SVG từ bản thiết kế
@@ -183,6 +184,7 @@ export default function DashboardLayout() {
             <span className="tcrumb">
               {crumbGroup} › <b>{crumbTitle}</b>
             </span>
+            <NotificationBell />
             <Link className="env" to="/">
               <span>Xem trang web</span>
               <DashIcon name="ext" small />
