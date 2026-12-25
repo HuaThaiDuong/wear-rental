@@ -82,6 +82,16 @@ public class RentalPolicies {
         return get("RETURN_REMINDER_DAYS");
     }
 
+    /** Số khách thử đồ tối đa mỗi khung giờ. */
+    public int fittingSlotCapacity() {
+        return get("FITTING_SLOT_CAPACITY");
+    }
+
+    /** Đặt lịch thử được từ hôm nay tới hôm nay + số ngày này. */
+    public int fittingWindowDays() {
+        return get("FITTING_WINDOW_DAYS");
+    }
+
     private int get(String code) {
         return rentalPolicyRepository.findById(code)
                 .map(p -> Math.toIntExact(p.getValue()))
