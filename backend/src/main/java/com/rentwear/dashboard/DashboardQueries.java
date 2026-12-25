@@ -19,8 +19,11 @@ import lombok.RequiredArgsConstructor;
 /** Số liệu Admin Dashboard bằng SQL tổng hợp (định nghĩa: contract Iter3 3.12). from, to là ngày VN, tính cả hai đầu. */
 @Component
 @RequiredArgsConstructor
-class DashboardQueries {
+public class DashboardQueries {
     private final EntityManager em;
+
+    public record RevenueDay(LocalDate day, RevenueDto revenue) {
+    }
 
     record OrderCount(RentalOrderStatus status, OrderChannel channel, long total) {
     }
@@ -32,7 +35,7 @@ class DashboardQueries {
             long bookedItemDays, long usableItems) {
     }
 
-    RevenueDto revenue(LocalDate from, LocalDate to) {
+    public RevenueDto revenue(LocalDate from, LocalDate to) {
         Tuple t = one(between("""
                 SELECT (SELECT coalesce(sum(rental_fee - discount_amount), 0) FROM rental_orders
                         WHERE picked_up_at >= :start AND picked_up_at < :end) AS rental,
@@ -42,6 +45,10 @@ class DashboardQueries {
                         WHERE returned_at >= :start AND returned_at < :end) AS damage,
                        (SELECT coalesce(sum(cancel_fee), 0) FROM rental_orders
                         WHERE cancelled_at >= :start AND cancelled_at < :end) AS cancel""", from, to));
+        return revenueOf(t);
+    }
+
+    private static RevenueDto revenueOf(Tuple t) {
         long rental = number(t, "rental");
         long late = number(t, "late");
         long damage = number(t, "damage");
@@ -49,8 +56,32 @@ class DashboardQueries {
         return new RevenueDto(rental, late, damage, cancel, rental + late + damage + cancel);
     }
 
+    /** revenue chia theo ngày, đủ mọi ngày của khoảng. Tổng các ngày bằng revenue của cả khoảng. */
+    public List<RevenueDay> revenueByDay(LocalDate from, LocalDate to) {
+        return rows(between("""
+                SELECT d.day, coalesce(r.v, 0) AS rental, coalesce(i.late, 0) AS late,
+                       coalesce(i.damage, 0) AS damage, coalesce(c.v, 0) AS cancel
+                FROM (SELECT CAST(:from AS date) + n AS day
+                      FROM generate_series(0, CAST(:to AS date) - CAST(:from AS date)) n) d
+                LEFT JOIN (SELECT CAST(picked_up_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS day,
+                                  sum(rental_fee - discount_amount) AS v
+                           FROM rental_orders WHERE picked_up_at >= :start AND picked_up_at < :end
+                           GROUP BY 1) r ON r.day = d.day
+                LEFT JOIN (SELECT CAST(returned_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS day,
+                                  sum(late_fee) AS late, sum(damage_fee) AS damage
+                           FROM rental_order_items WHERE returned_at >= :start AND returned_at < :end
+                           GROUP BY 1) i ON i.day = d.day
+                LEFT JOIN (SELECT CAST(cancelled_at AT TIME ZONE 'Asia/Ho_Chi_Minh' AS date) AS day,
+                                  sum(cancel_fee) AS v
+                           FROM rental_orders WHERE cancelled_at >= :start AND cancelled_at < :end
+                           GROUP BY 1) c ON c.day = d.day
+                ORDER BY d.day""", from, to).setParameter("from", from).setParameter("to", to)).stream()
+                .map(t -> new RevenueDay(t.get("day", LocalDate.class), revenueOf(t)))
+                .toList();
+    }
+
     /** Đủ mọi ngày của khoảng, ngày không có giao dịch là 0. */
-    List<CashFlowDay> cashFlow(LocalDate from, LocalDate to) {
+    public List<CashFlowDay> cashFlow(LocalDate from, LocalDate to) {
         return rows(between("""
                 SELECT d.day, coalesce(p.money_in, 0) AS money_in, coalesce(p.money_out, 0) AS money_out
                 FROM (SELECT CAST(:from AS date) + n AS day
