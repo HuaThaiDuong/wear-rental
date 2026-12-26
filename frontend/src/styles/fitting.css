@@ -1,0 +1,520 @@
+/* Trang đặt lịch thử đồ, lịch thử của khách và lịch thử nhân viên (VA11) */
+
+.detail-fitting-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border: 1px solid var(--border, #e6e8e3);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--green-900);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.detail-fitting-btn:hover {
+  border-color: var(--green-700);
+  background: var(--green-50);
+}
+
+.fit-wrap {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fit-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fit-head h1 {
+  margin: 4px 0 0;
+}
+
+.fit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fit-card__title {
+  margin: 0;
+  font-size: 17px;
+  color: var(--green-900);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fit-card__sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.fit-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fit-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  flex-wrap: wrap;
+}
+
+.fit-item__thumb {
+  width: 52px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f2f3f0;
+  flex-shrink: 0;
+}
+
+.fit-item__info {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.fit-item__name {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green-900);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.fit-item__name:hover {
+  text-decoration: underline;
+}
+
+.fit-item__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fit-item__select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.fit-search {
+  position: relative;
+}
+
+.fit-search__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.fit-search__input:disabled {
+  background: #f4f5f2;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.fit-search__results {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.fit-search__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.fit-search__option:last-child {
+  border-bottom: 0;
+}
+
+.fit-search__option:hover:not(:disabled) {
+  background: var(--green-50);
+}
+
+.fit-search__option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fit-search__thumb {
+  width: 36px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #f2f3f0;
+  flex-shrink: 0;
+}
+
+.fit-dates {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.fit-date-btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fit-date-btn small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fit-date-btn b {
+  font-size: 14px;
+}
+
+.fit-date-btn.is-selected {
+  border-color: var(--green-700);
+  background: var(--green-700);
+  color: #fff;
+}
+
+.fit-date-btn.is-selected small {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.fit-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.fit-slot-btn {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fit-slot-btn strong {
+  font-size: 14px;
+}
+
+.fit-slot-btn span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fit-slot-btn.is-selected {
+  border-color: var(--green-700);
+  background: var(--green-50);
+  color: var(--green-900);
+}
+
+.fit-slot-btn.is-selected span {
+  color: var(--green-700);
+  font-weight: 600;
+}
+
+.fit-slot-btn:disabled {
+  background: #f5f6f3;
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.fit-slot-btn--low span {
+  color: #9a6700;
+  font-weight: 600;
+}
+
+.fit-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.fit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fit-field--full {
+  grid-column: 1 / -1;
+}
+
+.fit-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green-900);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fit-field input,
+.fit-field textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.fit-field__count {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.fit-reminder {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.fit-flash {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--green-50);
+  border: 1px solid #b9d7b6;
+  color: var(--green-900);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fit-my-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fit-my-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fit-my-card__when {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green-900);
+}
+
+.fit-my-card__store {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.fit-my-card__store strong {
+  color: var(--text);
+}
+
+.fit-my-card__items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fit-my-card__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.fit-my-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Khu nhân viên /staff/fittings */
+.dash .sf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.dash .sf-toolbar .inp,
+.dash .sf-toolbar .btn {
+  height: 38px;
+}
+
+.dash .sf-date-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+}
+
+.dash .sf-date-input,
+.dash .sf-status-select {
+  width: auto;
+}
+
+.dash .sf-search {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.dash .sf-search .inp {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .dash .sf-date-nav {
+    width: 100%;
+  }
+
+  .dash .sf-date-nav .btn {
+    flex: 0 0 auto;
+    padding: 0 10px;
+  }
+
+  .dash .sf-date-input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dash .sf-status-select,
+  .dash .sf-search {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
+.dash .sf-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash .sf-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash .sf-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dash .sf-row {
+  border: 1px solid var(--border, #e4e6e0);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash .sf-row__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash .sf-row__cust {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dash .sf-row__meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dash .sf-row__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .fit-fields {
+    grid-template-columns: 1fr;
+  }
+}
