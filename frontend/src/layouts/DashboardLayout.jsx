@@ -65,6 +65,7 @@ export default function DashboardLayout() {
           items: [
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
+            { to: "/staff/fittings", label: "Lịch thử đồ", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
             { to: "/staff/customers", label: "Khách hàng", icon: "users" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
@@ -80,6 +81,7 @@ export default function DashboardLayout() {
           items: [
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
+            { to: "/staff/fittings", label: "Lịch thử đồ", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
             { to: "/staff/customers", label: "Khách hàng", icon: "users" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
@@ -119,6 +121,7 @@ export default function DashboardLayout() {
     if (pathname === "/staff/products") crumbTitle = "Sản phẩm";
     else if (pathname === "/staff/inventory") crumbTitle = "Kho đồ";
     else if (pathname === "/staff/orders") crumbTitle = "Đơn thuê";
+    else if (pathname === "/staff/fittings") crumbTitle = "Lịch thử đồ";
     else if (pathname === "/staff/walk-in") crumbTitle = "Tạo đơn tại quầy";
     else if (pathname === "/staff/timeline") crumbTitle = "Lịch tồn kho";
     else if (pathname === "/staff/maintenance") crumbTitle = "Bảo trì";
