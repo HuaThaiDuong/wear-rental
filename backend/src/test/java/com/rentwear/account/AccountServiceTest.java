@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.account.dto.CreateAccountRequest;
 import com.rentwear.common.ApiException;
+import com.rentwear.security.LoginThrottleService;
 import com.rentwear.security.SecurityConfig;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.Role;
@@ -63,8 +64,9 @@ class AccountServiceTest {
     private final AccountRepository repository = mock();
     private final TokenVersionService tokens = mock();
     private final PasswordEncoder encoder = mock();
+    private final LoginThrottleService throttles = mock();
     private final EntityManager em = mock();
-    private final AccountService service = new AccountService(repository, tokens, encoder, em,
+    private final AccountService service = new AccountService(repository, tokens, encoder, throttles, em,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private User user(long id, Role role, UserStatus status) {
@@ -148,12 +150,14 @@ class AccountServiceTest {
     @Test
     void resetPassword_setsTemporaryHash_mustChange_andRevokes() {
         User u = user(3, Role.STAFF, UserStatus.ACTIVE);
+        u.setEmail("staff@rentwear.test");
         given(encoder.encode(any())).willAnswer(a -> "hash:" + a.getArgument(0));
         String temp = service.resetPassword(3L).temporaryPassword();
         assertThat(temp).hasSize(12);
         assertThat(u.getPasswordHash()).isEqualTo("hash:" + temp);
         assertThat(u.isMustChangePassword()).isTrue();
         verify(tokens).bump(3L);
+        verify(throttles).clear("staff@rentwear.test");
     }
 
     @Test

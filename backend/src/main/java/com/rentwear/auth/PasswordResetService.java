@@ -18,6 +18,8 @@ import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.common.ApiException;
 import com.rentwear.mail.PasswordMailer;
+import com.rentwear.security.LoginThrottleService;
+import com.rentwear.security.SecurityProperties;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
@@ -36,6 +38,8 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final TokenVersionService tokenVersions;
     private final PasswordMailer passwordMailer;
+    private final LoginThrottleService throttles;
+    private final SecurityProperties limits;
 
     @Transactional
     public void forgot(ForgotPasswordRequest request) {
@@ -57,11 +61,17 @@ public class PasswordResetService {
         user.setUpdatedAt(now);
         resetToken.setUsedAt(now);
         tokenVersions.bump(user.getId());
+        throttles.clear(user.getEmail());
         passwordMailer.passwordChanged(user);
     }
 
     private void createResetLink(User user) {
         Instant now = Instant.now();
+        // Im lặng bỏ qua: báo lỗi là lộ email có tài khoản. Link gửi trước đó vẫn dùng được
+        if (tokenRepository.countByUserIdAndCreatedAtAfter(user.getId(), now.minus(Duration.ofHours(1)))
+                >= limits.resetEmailsPerHour()) {
+            return;
+        }
         tokenRepository.markUnusedAsUsed(user.getId(), now);
 
         byte[] bytes = new byte[32];
