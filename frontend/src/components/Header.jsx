@@ -180,6 +180,16 @@ export default function Header() {
                         Đơn thuê của tôi
                       </Link>
                     )}
+                    {user.role === "CUSTOMER" && (
+                      <Link
+                        className="user-menu__item"
+                        role="menuitem"
+                        to="/account/fittings"
+                        onClick={() => setOpen(false)}
+                      >
+                        Lịch thử đồ
+                      </Link>
+                    )}
                     {canManage && (
                       <Link
                         className="user-menu__item"

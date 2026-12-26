@@ -37,6 +37,9 @@ import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
+import MyFittingsPage from "./pages/account/MyFittingsPage.jsx";
+import FittingPage from "./pages/fitting/FittingPage.jsx";
+import StaffFittingsPage from "./pages/staff/StaffFittingsPage.jsx";
 import PaymentPage from "./pages/payment/PaymentPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
 import CartPage from "./pages/cart/CartPage.jsx";
@@ -83,6 +86,8 @@ export default function App() {
             <Route path="/account/password" element={<ChangePasswordPage />} />
             <Route element={<RequireRole roles={["CUSTOMER"]} />}>
               <Route path="/account/rentals" element={<MyRentalsPage />} />
+              <Route path="/account/fittings" element={<MyFittingsPage />} />
+              <Route path="/fitting" element={<FittingPage />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
@@ -114,6 +119,7 @@ export default function App() {
               <Route path="products/:id/media" element={<StaffProductMediaPage />} />
               <Route path="inventory" element={<StaffInventoryPage />} />
               <Route path="orders" element={<StaffOrderListPage />} />
+              <Route path="fittings" element={<StaffFittingsPage />} />
               <Route path="orders/:id" element={<StaffOrderDetailPage />} />
               <Route path="walk-in" element={<WalkInOrderPage />} />
               <Route path="timeline" element={<TimelinePage />} />
