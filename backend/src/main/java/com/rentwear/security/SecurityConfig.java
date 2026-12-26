@@ -85,6 +85,7 @@ public class SecurityConfig {
                         // Giỏ, đặt thuê, đơn của tôi chỉ cho khách; phải đứng trước luật /api/me/**
                         .requestMatchers("/api/me/cart", "/api/me/cart/**",
                                 "/api/me/orders", "/api/me/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/messages/**").authenticated()
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

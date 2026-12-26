@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: rentwear
       TZ: Asia/Ho_Chi_Minh
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - rentwear-data:/var/lib/postgresql/data
     healthcheck:

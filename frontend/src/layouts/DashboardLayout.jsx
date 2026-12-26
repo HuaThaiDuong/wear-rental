@@ -41,6 +41,7 @@ export default function DashboardLayout() {
           title: "Vận hành",
           items: [
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
+            { to: "/account/messages", label: "Tin nhắn", icon: "list" },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/products", label: "Sản phẩm", icon: "list" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
@@ -52,6 +53,7 @@ export default function DashboardLayout() {
           title: "Vận hành",
           items: [
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
+            { to: "/account/messages", label: "Tin nhắn", icon: "list" },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
             { to: "/staff/products", label: "Sản phẩm", icon: "list" },
             { to: "/staff/inventory", label: "Kho đồ", icon: "list" },
@@ -68,6 +70,9 @@ export default function DashboardLayout() {
   } else if (pathname === "/staff") {
     crumbGroup = "Vận hành";
     crumbTitle = isAdmin ? "Khu nhân viên" : "Tổng quan";
+  } else if (pathname === "/account/messages") {
+    crumbGroup = "Vận hành";
+    crumbTitle = "Tin nhắn";
   } else if (pathname === "/admin/catalog") {
     crumbGroup = "Quản trị";
     crumbTitle = "Danh mục & dịp";

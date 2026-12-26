@@ -28,6 +28,7 @@ import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
+import MessagesPage from "./pages/account/MessagesPage.jsx";
 import PaymentPage from "./pages/payment/PaymentPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
 import CartPage from "./pages/cart/CartPage.jsx";
@@ -38,6 +39,13 @@ import RequireRole from "./auth/RequireRole.jsx";
 import GuestOnly from "./auth/GuestOnly.jsx";
 import "./styles/flows.css";
 
+function AccountMessagesLayout() {
+  const { user } = useAuth();
+  return user?.role === "STAFF" || user?.role === "ADMIN"
+    ? <DashboardLayout />
+    : <CustomerLayout />;
+}
+
 export default function App() {
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -45,9 +53,11 @@ export default function App() {
   // Chỉ ẩn Header/Footer site khi user THỰC SỰ được vào khu dashboard đó
   const inStaff = /^\/staff(\/|$)/.test(pathname);
   const inAdmin = /^\/admin(\/|$)/.test(pathname);
+  const isStaffUser = user?.role === "STAFF" || user?.role === "ADMIN";
   const hideSiteChrome =
     (inAdmin && user?.role === "ADMIN") ||
-    (inStaff && (user?.role === "STAFF" || user?.role === "ADMIN"));
+    (inStaff && isStaffUser) ||
+    (pathname === "/account/messages" && isStaffUser);
 
   return (
     <>
@@ -78,6 +88,12 @@ export default function App() {
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />
+        </Route>
+
+        <Route element={<RequireAuth />}>
+          <Route element={<AccountMessagesLayout />}>
+            <Route path="/account/messages" element={<MessagesPage />} />
+          </Route>
         </Route>
 
         {/* Chỉ cho khách chưa đăng nhập */}

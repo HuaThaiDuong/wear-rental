@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { useCart } from "../../cart/CartContext.jsx";
+import { useChatWidget } from "../../chat/ChatWidgetContext.jsx";
 import Icon from "../../components/Icon.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
 import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
@@ -27,6 +28,8 @@ export default function ProductDetailPage() {
 }
 
 function ProductDetail({ slug }) {
+  const { user } = useAuth();
+  const { openChat } = useChatWidget();
   const path = `/products/${encodeURIComponent(slug)}`;
   const [product, setProduct] = useState(null);
   const [error, setError] = useState(null);
@@ -96,6 +99,26 @@ function ProductDetail({ slug }) {
             <RentalForm product={product} path={path} sizeChart={product.media.find(isSizeChart)?.url} />
           ) : (
             <p className="detail-soldout">Tạm hết đồ</p>
+          )}
+          {(!user || user.role === "CUSTOMER") && (
+            user ? (
+              <button
+                type="button"
+                className="detail-chat-link"
+                onClick={() => openChat(product.id)}
+              >
+                <Icon name="i-message" size={18} />
+                Chat với cửa hàng
+              </button>
+            ) : (
+              <Link
+                className="detail-chat-link"
+                to={`/login?redirect=${encodeURIComponent(`/?openChatProduct=${product.id}`)}`}
+              >
+                <Icon name="i-message" size={18} />
+                Chat với cửa hàng
+              </Link>
+            )
           )}
         </div>
       </div>

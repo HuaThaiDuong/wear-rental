@@ -202,6 +202,16 @@ export default function Header() {
                         Đơn thuê của tôi
                       </Link>
                     )}
+                    {user.role === "STAFF" && (
+                      <Link
+                        className="user-menu__item"
+                        role="menuitem"
+                        to="/account/messages"
+                        onClick={() => setOpen(false)}
+                      >
+                        Tin nhắn
+                      </Link>
+                    )}
                     {canManage && (
                       <Link
                         className="user-menu__item"

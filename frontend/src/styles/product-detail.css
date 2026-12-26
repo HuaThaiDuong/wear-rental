@@ -19,6 +19,21 @@
 
 .detail-info { display: flex; flex-direction: column; gap: 18px; font-size: 14px; }
 .detail-info h1 { font-size: 20px; font-weight: 500; line-height: 1.4; color: var(--green-900); }
+.detail-chat-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--green-700);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--green-900);
+  cursor: pointer;
+  font-weight: 700;
+}
+.detail-chat-link:hover { background: var(--green-50); }
 .detail-price { padding: 14px 20px; border-radius: 10px; background: #fafafa; font-size: 30px; font-weight: 600; line-height: 1.2; color: var(--green-700); }
 .detail-price small { font-size: 14px; font-weight: 400; color: var(--muted); }
 .detail-muted { font-size: 14px; color: var(--muted); }

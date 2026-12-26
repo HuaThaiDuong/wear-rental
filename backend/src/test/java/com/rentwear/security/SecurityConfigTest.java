@@ -117,6 +117,16 @@ class SecurityConfigTest {
     }
 
     @Test
+    void customerAndStaff_passMessageRules() throws Exception {
+        for (Role role : new Role[] {Role.CUSTOMER, Role.STAFF}) {
+            call("/api/messages", tokenFor(role)).andExpect(passedSecurity());
+        }
+        mockMvc.perform(get("/api/messages"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
     void staff_canStillReachOwnProfileRules() throws Exception {
         // Luật giỏ/đơn đứng trước /api/me/** nhưng không chặn /api/me/password của nhân viên
         call("/api/me/password", tokenFor(Role.STAFF)).andExpect(passedSecurity());
