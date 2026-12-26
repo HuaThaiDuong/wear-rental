@@ -49,6 +49,7 @@ import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.rental.order.OrderService;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
+import com.rentwear.voucher.VoucherService;
 
 /** 8.1, 8.2. Giờ cố định 20:00 VN 17/12 = đúng mẫu ở contract 8.5, nên link tạo ra là link mẫu. */
 class PaymentServiceTest {
@@ -73,7 +74,7 @@ class PaymentServiceTest {
                 cancellation);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
-                policies, expiry, cancellation, mapper, mock(CartService.class),
+                policies, expiry, cancellation, mapper, mock(CartService.class), mock(VoucherService.class),
                 mock(OrderEventService.class), mock(AppNotifier.class), clock);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         VnPayProperties props = new VnPayProperties("TESTCODE", VnPaySignerTest.SECRET, VnPaySignerTest.PAY_URL);

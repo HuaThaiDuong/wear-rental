@@ -59,6 +59,7 @@ import com.rentwear.rental.order.dto.ReorderResult;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.store.StoreStatus;
+import com.rentwear.voucher.VoucherService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -85,6 +86,7 @@ public class OrderService {
     private final CancellationPolicy cancellationPolicy;
     private final OrderMapper mapper;
     private final CartService cartService;
+    private final VoucherService vouchers;
     private final OrderEventService events;
     private final AppNotifier notifier;
     private final Clock clock;
@@ -102,16 +104,10 @@ public class OrderService {
         }
         // 3
         List<CartItem> lines = cartItemRepository.findByIdInAndUserIdOrderByIdAsc(req.cartItemIds(), userId);
-        if (lines.size() != req.cartItemIds().size()) {
-            throw ApiException.notFound("Không tìm thấy món trong giỏ");
-        }
         // 4
+        requireCheckoutLines(lines, req.cartItemIds());
         LocalDate start = lines.get(0).getStartDate();
         LocalDate end = lines.get(0).getEndDate();
-        if (lines.stream().anyMatch(l -> !l.getStartDate().equals(start) || !l.getEndDate().equals(end))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "DATES_MISMATCH",
-                    "Các món trong một đơn phải cùng ngày nhận và ngày trả");
-        }
         // 5
         int days = rentalDates.validate(start, end);
         lines.forEach(l -> requireActive(l.getProduct()));
@@ -133,12 +129,31 @@ public class OrderService {
         order.setCustomerPhone(req.customerPhone());
         order.setCustomerEmail(email);
         order.setNote(req.note());
+        // Khóa mã giảm giá trước khi chèn đơn; mã không dùng được thì ném lỗi, không tạo đơn, giỏ còn nguyên
+        VoucherService.Applied voucher = req.voucherCode() == null ? null
+                : vouchers.apply(order, req.voucherCode(), lines);
         // 7 + 8
         place(order, picked, start, end, days);
+        if (voucher != null) {
+            vouchers.redeem(voucher, order);
+        }
         events.log(order.getId(), OrderEventType.CREATED, "Khách đặt online", null);
         // 9
         cartItemRepository.deleteAll(lines);
         return mapper.toDto(order, order.getCreatedAt());
+    }
+
+    /** Các món định đặt phải là món của khách (404) và cùng ngày nhận, ngày trả (400). Xem trước mã giảm giá dùng lại. */
+    public static void requireCheckoutLines(List<CartItem> lines, List<Long> cartItemIds) {
+        if (lines.size() != cartItemIds.size()) {
+            throw ApiException.notFound("Không tìm thấy món trong giỏ");
+        }
+        LocalDate start = lines.get(0).getStartDate();
+        LocalDate end = lines.get(0).getEndDate();
+        if (lines.stream().anyMatch(l -> !l.getStartDate().equals(start) || !l.getEndDate().equals(end))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DATES_MISMATCH",
+                    "Các món trong một đơn phải cùng ngày nhận và ngày trả");
+        }
     }
 
     /** Một món của đơn và các bộ đã chọn cho món đó. */
@@ -336,6 +351,7 @@ public class OrderService {
         if (isUnpaid(order)) {
             // Khách lỡ trả link VNPay cũ sau đó thì markPaid ghi trả thừa
             cancelPendingPayments(order);
+            vouchers.release(order, now);
         }
         close(order, by, reason, fee, refund, event, actorId, now);
     }
@@ -349,9 +365,9 @@ public class OrderService {
      * Ghi nhận một khoản thu (nhân viên 9.3, VNPay 8.3/8.4). Khóa đơn; payment đã PAID thì không làm gì.
      * Gọi lặp (IPN gửi lại) an toàn: trạng thái đơn xét sau khi khóa nên đơn chỉ chuyển trạng thái một lần.
      * Đơn PENDING_PAYMENT → CONFIRMED. Đơn EXPIRED: mọi bộ còn trống (isItemFree, bỏ qua chính đơn này) thì bật lại
-     * lịch rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược lại (VNPay) đơn
-     * CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Đơn trả khi nhận đồ chưa thu: đây là tiền của đơn (nhân viên
-     * thu, hoặc khách vẫn trả link VNPay cũ) → ghi paidAt, khoản CASH còn chờ → CANCELLED, không phải trả thừa.
+     * lịch và lượt mã giảm giá rồi CONFIRMED; không còn thì failIfTaken (nhân viên) → 409 ITEMS_UNAVAILABLE, ngược
+     * lại (VNPay) đơn CANCELLED bởi SYSTEM kèm REFUND toàn bộ số đã trả. Đơn trả khi nhận đồ chưa thu: đây là
+     * tiền của đơn (nhân viên thu, hoặc khách vẫn trả link VNPay cũ) → ghi paidAt, khoản CASH còn chờ → CANCELLED, không phải trả thừa.
      * Trạng thái khác (đơn đã được nhân viên thu tiền, đã hủy...):
      * payment vẫn PAID, đơn giữ nguyên, thêm REFUND PENDING bằng số vừa thu (trả thừa, Iter3 hoàn).
      * Nhân viên (9.3) không vào nhánh trả thừa vì confirmPayment chặn trạng thái trước khi gọi.
@@ -407,6 +423,9 @@ public class OrderService {
                 throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE", "Đồ của đơn này đã có người khác đặt");
             }
             throw e;
+        }
+        if (status == RentalOrderStatus.EXPIRED) {
+            vouchers.restore(order);
         }
         notifier.publish(NotificationKind.ORDER_CONFIRMED, orderId);
         return order;

@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Clock;
@@ -26,6 +29,7 @@ import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
+import com.rentwear.common.ApiException;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.notification.AppNotifier;
@@ -60,6 +64,7 @@ import com.rentwear.rental.order.dto.OrderDto;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.store.StoreStatus;
+import com.rentwear.voucher.VoucherService;
 
 class OrderServiceTest {
     private static final Long USER = 3L;
@@ -77,6 +82,7 @@ class OrderServiceTest {
     private final RentalPolicies policies = mock();
     private final OrderEventService events = mock();
     private final AppNotifier notifier = mock();
+    private final VoucherService vouchers = mock();
     private final OrderService service;
     private final Product vest = new Product();
 
@@ -87,7 +93,7 @@ class OrderServiceTest {
                 cancellation);
         service = new OrderService(orderRepository, cartItemRepository, storeRepository, paymentRepository,
                 availability, new RentalDates(clock, policies), policies, expiry, cancellation, mapper,
-                mock(CartService.class), events, notifier, clock);
+                mock(CartService.class), vouchers, events, notifier, clock);
     }
 
     @BeforeEach
@@ -139,7 +145,7 @@ class OrderServiceTest {
     }
 
     private static CheckoutRequest request(Long... ids) {
-        return new CheckoutRequest(List.of(ids), " Nguyễn Văn A ", "0912.345 678", "Nhận buổi chiều");
+        return new CheckoutRequest(List.of(ids), " Nguyễn Văn A ", "0912.345 678", "Nhận buổi chiều", null);
     }
 
     @Test
@@ -247,6 +253,121 @@ class OrderServiceTest {
         assertThat(dto.canPay()).isTrue();
         assertThat(dto.items()).hasSize(2);
         assertThat(dto.cancellation().allowed()).isTrue();
+    }
+
+    private static CheckoutRequest requestWithCode(String code) {
+        return new CheckoutRequest(List.of(7L), "Nguyễn Văn A", "0912345678", null, code);
+    }
+
+    @Test
+    void checkoutRequest_codeTrimmedUppercased_blankIsNoCode() {
+        assertThat(requestWithCode(" chaoban ").voucherCode()).isEqualTo("CHAOBAN");
+        assertThat(requestWithCode("  ").voucherCode()).isNull();
+    }
+
+    @Test
+    void checkout_noCode_voucherServiceNotCalled() {
+        checkoutReady();
+
+        OrderDto dto = service.checkout(USER, "a@test", requestWithCode(" "));
+
+        assertThat(dto.voucherCode()).isNull();
+        assertThat(dto.totalAmount()).isEqualTo(4_800_000L);
+        verifyNoInteractions(vouchers);
+    }
+
+    @Test
+    void checkout_withCode_locksVoucherBeforeInsert_redeemsAfterOrderHasId() {
+        CartItem cartLine = checkoutReady();
+        VoucherService.Applied applied = new VoucherService.Applied(null, 100_000L);
+        given(vouchers.apply(any(), eq("CHAOBAN"), eq(List.of(cartLine)))).willAnswer(inv -> {
+            RentalOrder o = inv.getArgument(0);
+            assertThat(o.getUserId()).isEqualTo(USER);
+            o.setVoucherCode("CHAOBAN");
+            o.setDiscountAmount(100_000L);
+            return applied;
+        });
+        willAnswer(inv -> {
+            assertThat(inv.<RentalOrder>getArgument(1).getId()).isEqualTo(123L);
+            return null;
+        }).given(vouchers).redeem(eq(applied), any());
+
+        OrderDto dto = service.checkout(USER, "a@test", requestWithCode("chaoban"));
+
+        assertThat(dto.voucherCode()).isEqualTo("CHAOBAN");
+        assertThat(dto.discountAmount()).isEqualTo(100_000L);
+        assertThat(dto.totalAmount()).isEqualTo(4_700_000L);
+        InOrder order = inOrder(availability, vouchers, orderRepository);
+        order.verify(availability).pickFreeItems(any(), any(), any(), any(), any(), anyInt());
+        order.verify(vouchers).apply(any(), any(), any());
+        order.verify(orderRepository).saveAndFlush(any());
+        order.verify(vouchers).redeem(eq(applied), any());
+    }
+
+    @Test
+    void checkout_badCode_noOrder_cartKept() {
+        checkoutReady();
+        given(vouchers.apply(any(), any(), any())).willThrow(
+                new ApiException(HttpStatus.CONFLICT, "VOUCHER_NOT_APPLICABLE", "Mã đã hết hạn"));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", requestWithCode("CU")))
+                .hasFieldOrPropertyWithValue("code", "VOUCHER_NOT_APPLICABLE");
+        verify(orderRepository, never()).saveAndFlush(any());
+        verify(cartItemRepository, never()).deleteAll(any());
+        verify(vouchers, never()).redeem(any(), any());
+    }
+
+    /** Giỏ có dòng 7 (2 bộ), đủ đồ, lưu đơn ra id 123. */
+    private CartItem checkoutReady() {
+        CartItem cartLine = line(7L, START, END, 2);
+        cartHas(cartLine);
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", START, END, 2)).willReturn(items(14, 13));
+        given(storeRepository.findAllByStatusOrderBySortOrderAsc(StoreStatus.ACTIVE)).willReturn(List.of(new Store()));
+        given(orderRepository.saveAndFlush(any())).willAnswer(inv -> {
+            RentalOrder o = inv.getArgument(0);
+            o.setId(123L);
+            o.getItems().forEach(i -> i.setId(500L + i.getProductItem().getId()));
+            return o;
+        });
+        return cartLine;
+    }
+
+    @Test
+    void cancel_unpaid_releasesVoucher_paidDoesNot() {
+        RentalOrder pending = placed(RentalOrderStatus.PENDING_PAYMENT, START);
+        service.cancel(pending, CancelledBy.STAFF, null, true, 2L);
+        verify(vouchers).release(pending, NOW);
+
+        // Trả khi nhận đồ, chưa thu tiền: khách hủy và khách không tới nhận
+        RentalOrder cod = placed(RentalOrderStatus.CONFIRMED, START);
+        cod.setPayOnPickup(true);
+        service.cancel(cod, CancelledBy.CUSTOMER, null, false, null);
+        verify(vouchers).release(cod, NOW);
+        RentalOrder noShow = placed(RentalOrderStatus.CONFIRMED, START);
+        noShow.setPayOnPickup(true);
+        service.cancelNoShow(noShow, "Không tới nhận", 0, 0);
+        verify(vouchers).release(noShow, NOW);
+
+        RentalOrder paid = placed(RentalOrderStatus.CONFIRMED, START);
+        paid.setPaidAt(NOW);
+        service.cancel(paid, CancelledBy.CUSTOMER, null, false, null);
+        verifyNoMoreInteractions(vouchers);
+    }
+
+    @Test
+    void cancelMine_paidOrderWithVoucher_refundsPaidMinusFeeOnNetRentalFee() {
+        RentalOrder o = placed(RentalOrderStatus.CONFIRMED, LocalDate.parse("2026-12-17"));
+        o.setPaidAt(NOW);
+        o.setVoucherCode("CHAOBAN");
+        o.setDiscountAmount(100_000L);
+        o.setTotalAmount(4_700_000L);
+        given(orderRepository.findWithLockById(123L)).willReturn(Optional.of(o));
+
+        OrderDto dto = service.cancelMine(USER, 123L, null);
+
+        assertThat(dto.cancelFee()).isEqualTo(510_000L); // 30% của 1.700.000
+        assertThat(dto.refundAmount()).isEqualTo(4_700_000L - 510_000L);
+        verifyNoInteractions(vouchers);
     }
 
     private RentalOrder placed(RentalOrderStatus status, LocalDate start) {
