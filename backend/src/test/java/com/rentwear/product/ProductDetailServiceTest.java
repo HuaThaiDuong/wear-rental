@@ -45,12 +45,13 @@ class ProductDetailServiceTest {
     private final ProductItemRepository itemRepository = mock();
     private final RentalPolicies policies = mock();
     private final OrderExpiryService expiry = mock();
-    // Thật, trừ các hàm chạy SQL (calendar, freeCount)
-    private final AvailabilityService availability = spy(new AvailabilityService(itemRepository));
     // 16/12/2026 10:00 giờ VN
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-16T03:00:00Z"), TimeConfig.VIETNAM);
+    private final RentalDates rentalDates = new RentalDates(clock, policies);
+    // Thật, trừ các hàm chạy SQL (calendar, freeCount)
+    private final AvailabilityService availability = spy(new AvailabilityService(itemRepository, rentalDates));
     private final ProductDetailService service = new ProductDetailService(productRepository, mediaRepository,
-            availability, new RentalDates(clock, policies), policies, expiry, new MediaUrls("https://api.test"));
+            availability, rentalDates, policies, expiry, new MediaUrls("https://api.test"));
     private final Product product = new Product();
 
     @BeforeEach

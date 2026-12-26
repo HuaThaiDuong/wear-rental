@@ -1,13 +1,15 @@
 /* Trang danh sách sản phẩm (/products) — products-4 */
 
 .products-page {
-  padding: 28px 0 64px;
+  max-width: 1824px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
   min-height: 62vh;
 }
 
 .products-layout {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -85,6 +87,36 @@
 .products-head__count {
   font-size: 14px;
   color: var(--muted);
+}
+
+/* Ngày mang theo từ ô tìm trang chủ */
+.products-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.products-dates b {
+  font-weight: 600;
+  color: var(--green-900);
+}
+
+.products-dates button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.products-dates button:hover {
+  background: rgba(64, 129, 61, 0.15);
 }
 
 /* ---------- Thanh sắp xếp (Shopee-style) ---------- */
@@ -385,109 +417,30 @@
   background: #356d33;
 }
 
-/* Đảm bảo thẻ sản phẩm luôn có style dù không qua HomePage */
-.products-grid .product {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  transition: box-shadow 0.15s;
-}
-
-.products-grid .product:hover {
-  box-shadow: 0 6px 20px rgba(9, 62, 6, 0.08);
-}
-
-.products-grid .product__media {
-  aspect-ratio: 1 / 1;
-  display: grid;
-  place-items: center;
-  color: #8f908d;
-  background: #f2f2ef;
-  overflow: hidden;
-}
-
-.products-grid .product__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.products-grid .product__body {
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-}
-
-.products-grid .product h3 {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 4px;
-  color: var(--text);
-}
-
-.products-grid .product__meta {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.products-grid .product__stock {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--green-900);
-  margin: 4px 0 12px;
-}
-
-.products-grid .product__stock::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green-700);
-}
-
-.products-grid .price-box {
-  margin-top: auto;
-  background: var(--green-50);
-  border-radius: 10px;
-  padding: 10px 12px;
-}
-
-.products-grid .price-box small {
-  display: block;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.products-grid .price-box__price {
-  font-size: 16.5px;
-  font-weight: 700;
-  color: var(--green-900);
-}
-
-.products-grid .price-box__discount {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--red);
-  margin-left: 6px;
-}
-
 /* ---------- Responsive ---------- */
-@media (max-width: 1060px) and (min-width: 768px) {
-  .products-grid.grid-4 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .products-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 768px) {
+  .filter-drawer {
+    position: sticky;
+    top: calc(var(--header-h) + 16px);
+    max-height: calc(100vh - var(--header-h) - 32px);
+    overflow-y: auto;
   }
 }
 
 @media (max-width: 767.98px) {
   .products-page {
-    padding: 18px 0 48px;
+    padding: 18px 12px 48px;
   }
 
   .products-layout {
@@ -510,12 +463,8 @@
     display: none;
   }
 
-  .products-grid.grid-4 {
+  .products-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-  }
-
-  .products-grid .product__body {
-    padding: 10px;
   }
 }

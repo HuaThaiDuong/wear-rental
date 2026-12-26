@@ -2,6 +2,7 @@ package com.rentwear.rental;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 
@@ -29,8 +30,14 @@ public class RentalDates {
         return LocalDate.now(clock);
     }
 
+    /** Hôm nay + MIN_LEAD_DAYS; nếu cho nhận trong ngày mà đã tới giờ chốt thì là ngày mai. */
     public LocalDate firstStartDate() {
-        return today().plusDays(policies.minLeadDays());
+        LocalDateTime now = LocalDateTime.now(clock);
+        int lead = policies.minLeadDays();
+        if (lead == 0 && now.getHour() >= policies.sameDayCutoffHour()) {
+            lead = 1;
+        }
+        return now.toLocalDate().plusDays(lead);
     }
 
     public LocalDate lastStartDate() {
@@ -39,13 +46,21 @@ public class RentalDates {
 
     /** Trả số ngày thuê; sai quy tắc thì ném 400 INVALID_DATES nói rõ điều kiện nào sai. */
     public int validate(LocalDate start, LocalDate end) {
+        return validate(start, end, firstStartDate());
+    }
+
+    /** Như validate, cho đơn tại quầy (Iter3 3.6): khách đang ở cửa hàng nên không xét MIN_LEAD_DAYS và giờ chốt. */
+    public int validateWalkIn(LocalDate start, LocalDate end) {
+        return validate(start, end, today());
+    }
+
+    private int validate(LocalDate start, LocalDate end, LocalDate first) {
         if (start == null || end == null) {
             throw invalid("Vui lòng chọn ngày nhận và ngày trả");
         }
         if (end.isBefore(start)) {
             throw invalid("Ngày trả phải bằng hoặc sau ngày nhận");
         }
-        LocalDate first = firstStartDate();
         if (start.isBefore(first)) {
             throw invalid("Ngày nhận sớm nhất là " + first.format(VN_DATE));
         }

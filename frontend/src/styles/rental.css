@@ -12,6 +12,7 @@
     white-space: nowrap;
 }
 
+.status-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .status-badge--warning { background: #fdf3d0; color: #6f5200; }
 .status-badge--info { background: #e3eefb; color: #1d4f91; }
 .status-badge--primary { background: var(--green-700); color: #fff; }

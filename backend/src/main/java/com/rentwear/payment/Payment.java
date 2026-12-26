@@ -3,6 +3,7 @@ package com.rentwear.payment;
 import java.time.Instant;
 
 import com.rentwear.rental.RentalOrder;
+import com.rentwear.rental.extension.OrderExtension;
 import com.rentwear.user.User;
 
 import jakarta.persistence.Column;
@@ -39,6 +40,16 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private PaymentType type = PaymentType.CHARGE;
+
+    // Không khởi tạo sẵn: mọi chỗ tạo Payment phải tự gán. DB có CHECK purpose hợp với type
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PaymentPurpose purpose;
+
+    // Yêu cầu gia hạn của khoản tiền; bắt buộc với khoản EXTENSION (DB có CHECK)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "extension_id")
+    private OrderExtension extension;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -95,6 +106,11 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
+
+    // Người bấm "đã hoàn/đã thu" ở Payment List, hoặc nhân viên quyết toán ngay tại quầy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "processed_by")
+    private User processedBy;
 
     // Service gán Instant.now(clock) khi thêm
     @Column(name = "created_at", nullable = false, updatable = false)

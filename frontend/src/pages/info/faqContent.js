@@ -17,7 +17,7 @@ export const FAQ_ITEMS = [
   {
     question: "Sau khi đặt, đồ được giữ cho tôi bao lâu?",
     answer: (v) =>
-      `Sau khi bấm đặt, trang phục được giữ cho bạn trong ${v("CHECKOUT_HOLD_MINUTES")} để hoàn tất thanh toán. ` +
+      `Sau khi bấm đặt, trang phục được giữ cho bạn trong ${v("CHECKOUT_HOLD_MINUTES")} để thanh toán hoặc chọn trả khi nhận đồ. ` +
       `Quá thời gian này, đồ sẽ được mở lại cho khách khác.`,
   },
   {
@@ -94,8 +94,15 @@ export const FAQ_ITEMS = [
   {
     question: "Khi nào tôi phải thanh toán?",
     answer: (v) =>
-      `Bạn thanh toán tiền thuê và tiền cọc khi đặt đơn. ` +
-      `Đồ được giữ cho bạn trong ${v("CHECKOUT_HOLD_MINUTES")}; nếu chưa thanh toán xong, đơn sẽ tự hủy.`,
+      `Có 2 cách trả tiền thuê và tiền cọc: thanh toán qua VNPay khi đặt, hoặc trả tại cửa hàng khi nhận đồ. ` +
+      `Sau khi đặt, bạn có ${v("CHECKOUT_HOLD_MINUTES")} để chọn một trong hai cách; quá thời gian này đơn sẽ hết hạn.`,
+  },
+  {
+    question: "Tôi có thể nhận đồ ngay trong ngày không?",
+    // Chính sách là số giờ ("18 giờ"), câu này cần giờ đồng hồ ("18:00")
+    answer: (v) =>
+      `Có thể nhận đồ ngay trong ngày nếu đặt trước ${v("SAME_DAY_CUTOFF_HOUR").replace(" giờ", ":00")} ` +
+      `và trang phục đang có sẵn ở cửa hàng. Đặt muộn hơn thì ngày nhận sớm nhất là ngày mai.`,
   },
   {
     question: "Tôi muốn thuê thêm ngày thì làm sao?",

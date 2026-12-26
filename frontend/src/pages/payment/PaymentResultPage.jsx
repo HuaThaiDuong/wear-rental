@@ -5,6 +5,7 @@ import { useCart } from "../../cart/CartContext.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
+import { isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/flows.css";
 import "../../styles/my-rentals.css";
 
@@ -85,9 +86,14 @@ export default function PaymentResultPage() {
     setActionError("");
     setReordering(true);
     try {
-      await api.post(`/me/orders/${order.id}/reorder`);
-      await refreshCart();
-      navigate("/cart");
+      const { added, skipped } = await api.post(`/me/orders/${order.id}/reorder`);
+      if (added > 0) {
+        await refreshCart();
+        const skippedText = skipped > 0 ? `, ${skipped} món không còn đặt được` : "";
+        navigate("/cart", { state: { notice: `Đã thêm ${added} món vào giỏ${skippedText}` } });
+        return;
+      }
+      setActionError("Không thêm được món nào (hết đồ, ngày đã qua hoặc sản phẩm tạm ngừng)");
     } catch (err) {
       setActionError(err?.message || "Không thể đặt lại đơn");
     } finally {
@@ -154,6 +160,7 @@ export default function PaymentResultPage() {
 
   if (!order) return null;
 
+  const awaitingPickup = isAwaitingPickupPayment(order);
   const storeAddress = order.store
     ? [order.store.address, order.store.city].filter(Boolean).join(", ")
     : "";
@@ -185,9 +192,16 @@ export default function PaymentResultPage() {
                   <span className="flow-kicker">KẾT QUẢ THANH TOÁN</span>
                   <h1>Đặt thuê thành công</h1>
                   <p className="rental-meta">
-                    Mã đơn <strong>{order.code}</strong> · Tổng thanh toán{" "}
-                    <strong>{formatVND(order.totalAmount)}</strong>
+                    Mã đơn <strong>{order.code}</strong>
+                    {!awaitingPickup && (
+                      <> · Tổng thanh toán <strong>{formatVND(order.totalAmount)}</strong></>
+                    )}
                   </p>
+                  {awaitingPickup && (
+                    <p className="rental-meta">
+                      Thanh toán khi nhận đồ: <strong>{formatVND(order.totalAmount)}</strong>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -245,7 +259,7 @@ export default function PaymentResultPage() {
               </div>
 
               <div className="rental-alert rental-alert--warning">
-                <p>Chưa nhận được thanh toán. Nếu bạn đã chuyển khoản, vui lòng đợi ít phút.</p>
+                <p>Chưa nhận được thanh toán. Nếu bạn vừa thanh toán trên VNPay, vui lòng đợi ít phút rồi bấm Kiểm tra lại.</p>
               </div>
 
               <div className="payment-result__actions">

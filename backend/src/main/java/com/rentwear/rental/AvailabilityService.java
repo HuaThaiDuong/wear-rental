@@ -27,6 +27,7 @@ import jakarta.persistence.PersistenceContext;
 /**
  * Bộ đồ cho thuê được và lịch trống (contract 3.2, SQL ở 13.4). Biến thể = (sản phẩm, size, màu).
  * color truyền vào đã chuẩn hóa (trim, rỗng → null); so màu bằng COALESCE(color, '').
+ * Nhận đồ hôm nay thì chỉ tính bộ AVAILABLE (đang có ở cửa hàng); từ ngày mai tính cả CLEANING, RENTED.
  * Không tự mở transaction: chạy trong transaction của service gọi (pickFreeItems trả Entity để gắn vào đơn).
  */
 @Service
@@ -47,7 +48,8 @@ public class AvailabilityService {
                    (SELECT count(*) FROM product_items i
                     WHERE i.product_id = :productId AND i.size = :size
                       AND COALESCE(i.color, '') = COALESCE(CAST(:color AS varchar), '')
-                      AND i.status IN ('AVAILABLE', 'CLEANING', 'RENTED')
+                      AND (i.status = 'AVAILABLE'
+                           OR (i.status IN ('CLEANING', 'RENTED') AND d::date <> CAST(:today AS date)))
                       AND NOT EXISTS (SELECT 1 FROM rental_order_items r
                                       WHERE r.product_item_id = i.id AND r.active
                                         AND d::date BETWEEN r.start_date AND r.end_date)) AS free_count
@@ -59,7 +61,7 @@ public class AvailabilityService {
             SELECT i.* FROM product_items i
             WHERE i.product_id = :productId AND i.size = :size
               AND COALESCE(i.color, '') = COALESCE(CAST(:color AS varchar), '')
-              AND i.status IN ('AVAILABLE', 'CLEANING', 'RENTED')
+              AND i.status IN (:statuses)
               AND NOT EXISTS (SELECT 1 FROM rental_order_items r
                               WHERE r.product_item_id = i.id AND r.active
                                 AND r.start_date <= :endDate AND r.end_date >= :startDate)
@@ -79,12 +81,14 @@ public class AvailabilityService {
             """;
 
     private final ProductItemRepository productItemRepository;
+    private final RentalDates rentalDates;
 
     @PersistenceContext
     private EntityManager em;
 
-    public AvailabilityService(ProductItemRepository productItemRepository) {
+    public AvailabilityService(ProductItemRepository productItemRepository, RentalDates rentalDates) {
         this.productItemRepository = productItemRepository;
+        this.rentalDates = rentalDates;
     }
 
     /** Các biến thể có ít nhất một bộ cho thuê được, xếp theo contract 5.1. */
@@ -115,6 +119,7 @@ public class AvailabilityService {
                 .setParameter("color", color)
                 .setParameter("from", from)
                 .setParameter("to", to)
+                .setParameter("today", rentalDates.today())
                 .getResultList();
         return rows.stream()
                 .map(r -> new DayFree((LocalDate) r[0], ((Number) r[1]).intValue()))
@@ -130,6 +135,8 @@ public class AvailabilityService {
     /** Tối đa quantity bộ trống suốt [start, end]. Trả ít hơn quantity nghĩa là không đủ đồ. */
     public List<ProductItem> pickFreeItems(Long productId, ProductSize size, String color,
             LocalDate start, LocalDate end, int quantity) {
+        Set<ProductItemStatus> statuses = start.equals(rentalDates.today())
+                ? EnumSet.of(ProductItemStatus.AVAILABLE) : BOOKABLE;
         @SuppressWarnings("unchecked")
         List<ProductItem> items = em.createNativeQuery(PICK_SQL, ProductItem.class)
                 .setParameter("productId", productId)
@@ -137,6 +144,7 @@ public class AvailabilityService {
                 .setParameter("color", color)
                 .setParameter("startDate", start)
                 .setParameter("endDate", end)
+                .setParameter("statuses", statuses.stream().map(Enum::name).toList())
                 .setParameter("quantity", quantity)
                 .getResultList();
         return items;

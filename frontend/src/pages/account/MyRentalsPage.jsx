@@ -6,7 +6,7 @@ import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { formatDateShort } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
-import { CUSTOMER_TABS } from "../../utils/orders.js";
+import { CUSTOMER_TABS, isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/flows.css";
 import "../../styles/my-rentals.css";
 
@@ -122,7 +122,7 @@ export default function MyRentalsPage() {
               >
                 <div className="rental-order-card__top">
                   <strong className="rental-order-card__code">{order.code}</strong>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderStatusBadge status={order.status} awaitingPickup={isAwaitingPickupPayment(order)} />
                 </div>
 
                 <div className="rental-order-card__main">

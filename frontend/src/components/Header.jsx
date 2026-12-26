@@ -1,34 +1,46 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { homePathFor } from "../auth/redirect.js";
+import { useCart } from "../cart/CartContext.jsx";
+import { toQuery } from "../utils/query.js";
+import useDismiss from "../utils/useDismiss.js";
 import Icon from "./Icon.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 import usthLogo from "../assets/usth-logo.png";
 
-// Đóng popup (setOpen(false)) khi bấm ra ngoài ref hoặc nhấn phím Escape
-function useDismiss(open, ref, setOpen) {
-  useEffect(() => {
-    if (!open) return;
+// Ô tìm ở giữa Header (ẩn dưới 1024px). key: URL đổi từ khóa thì ô hiện đúng từ khóa đó
+function HeaderSearch() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const onList = pathname === "/products";
+  const q = onList ? searchParams.get("q") ?? "" : "";
 
-    const handleMouseDown = (event) => {
-      if (ref.current && !ref.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const text = new FormData(event.currentTarget).get("q").trim();
+    // Đang ở /products: đổi từ khóa vẫn giữ ngày đã chọn
+    const dates = onList && { start: searchParams.get("start"), end: searchParams.get("end") };
+    navigate(`/products${toQuery({ q: text, ...dates })}`);
+  };
 
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open, ref, setOpen]);
+  return (
+    <form className="header__search" role="search" onSubmit={handleSubmit}>
+      <Icon name="i-search" size={17} />
+      <input
+        key={q}
+        name="q"
+        type="search"
+        defaultValue={q}
+        maxLength={100}
+        aria-label="Tìm trang phục"
+        placeholder="Tìm váy cưới, vest, áo dài..."
+        autoComplete="off"
+      />
+    </form>
+  );
 }
 
 export default function Header() {
@@ -36,6 +48,7 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
   const { user, loading, logout } = useAuth();
+  const { count } = useCart();
 
   // Dropdown cửa hàng: chỉ gọi API khi mở lần đầu (lỗi thì lần mở sau gọi lại)
   const [storeOpen, setStoreOpen] = useState(false);
@@ -65,10 +78,11 @@ export default function Header() {
 
   return (
     <header className="header">
-      <div className="container header__inner">
+      <div className="header__inner">
         <Link to="/" className="logo" aria-label="RentWear - trang chủ">
           rent<b>wear</b>
         </Link>
+        <HeaderSearch />
         <div className="header__actions">
           <div className="store-menu" ref={storeRef}>
             <button
@@ -118,9 +132,13 @@ export default function Header() {
               </div>
             )}
           </div>
-          <Link to="/orders" className="btn-ghost btn-ghost--icon" aria-label="Đơn thuê">
-            <Icon name="i-cart" size={18} />
-          </Link>
+          {!canManage && (
+            <Link to="/cart" className="btn-ghost btn-ghost--icon cart-icon" aria-label="Giỏ thuê">
+              <Icon name="i-cart" size={18} />
+              {count > 0 && <span className="cart-icon__count">{count}</span>}
+            </Link>
+          )}
+          {!loading && user && <NotificationBell />}
           {!loading && (
             user ? (
               <div className="user-menu" ref={menuRef}>
@@ -187,7 +205,7 @@ export default function Header() {
                 )}
               </div>
             ) : (
-              <Link className="btn-white" to="/login">Đăng nhập</Link>
+              <Link className="btn-white btn-white--solid" to="/login">Đăng nhập</Link>
             )
           )}
           <button type="button" className="header__partner-logo-button" aria-label="Phóng to logo USTH" onClick={() => setShowPartnerLogo(true)}>

@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
+import com.rentwear.notification.AppNotifier;
 import com.rentwear.payment.dto.PaymentDto;
 import com.rentwear.product.Product;
 import com.rentwear.product.ProductItem;
@@ -42,11 +43,13 @@ import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
+import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.rental.order.OrderService;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
+import com.rentwear.voucher.VoucherService;
 
 /** 8.1, 8.2. Giờ cố định 20:00 VN 17/12 = đúng mẫu ở contract 8.5, nên link tạo ra là link mẫu. */
 class PaymentServiceTest {
@@ -71,7 +74,8 @@ class PaymentServiceTest {
                 cancellation);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
-                policies, expiry, cancellation, mapper, mock(CartService.class), clock);
+                policies, expiry, cancellation, mapper, mock(CartService.class), mock(VoucherService.class),
+                mock(OrderEventService.class), mock(AppNotifier.class), clock);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         VnPayProperties props = new VnPayProperties("TESTCODE", VnPaySignerTest.SECRET, VnPaySignerTest.PAY_URL);
         VnPayProperties empty = new VnPayProperties("", "", VnPaySignerTest.PAY_URL);
@@ -133,6 +137,7 @@ class PaymentServiceTest {
         Payment p = saved.getValue();
         assertThat(p.getOrder()).isSameAs(order);
         assertThat(p.getType()).isEqualTo(PaymentType.CHARGE);
+        assertThat(p.getPurpose()).isEqualTo(PaymentPurpose.RENTAL);
         assertThat(p.getMethod()).isEqualTo(PaymentMethod.VNPAY);
         assertThat(p.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(p.getAmount()).isEqualTo(4_800_000L);

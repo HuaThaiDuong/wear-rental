@@ -14,7 +14,7 @@ import com.rentwear.user.User;
 
 /**
  * Tạo JWT cho user đã đăng nhập.
- * Claims: sub = id user (chuỗi), role, email, iss = rentwear, iat, exp = iat + app.jwt.expiration-minutes.
+ * Claims: sub = id user (chuỗi), role, email, ver = users.token_version, iss = rentwear, iat, exp = iat + app.jwt.expiration-minutes.
  */
 @Service
 public class TokenService {
@@ -34,6 +34,7 @@ public class TokenService {
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
                 .claim("email", user.getEmail())
+                .claim("ver", user.getTokenVersion())
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(expiresInSeconds()))
                 .build();

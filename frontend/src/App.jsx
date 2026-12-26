@@ -1,16 +1,28 @@
-import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import IconSprite from "./components/IconSprite.jsx";
 import Header from "./components/Header.jsx";
 import Footer from "./components/Footer.jsx";
+import CustomerLayout from "./layouts/CustomerLayout.jsx";
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
 import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
+import AccountListPage from "./pages/admin/AccountListPage.jsx";
+import AccountDetailPage from "./pages/admin/AccountDetailPage.jsx";
+import SettingsPage from "./pages/admin/SettingsPage.jsx";
+import PaymentListPage from "./pages/admin/PaymentListPage.jsx";
+import CustomerListPage from "./pages/staff/CustomerListPage.jsx";
+import CustomerDetailPage from "./pages/staff/CustomerDetailPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
 import StaffProductFormPage from "./pages/staff/StaffProductFormPage.jsx";
 import StaffProductMediaPage from "./pages/staff/StaffProductMediaPage.jsx";
+import StaffOrderDetailPage from "./pages/staff/StaffOrderDetailPage.jsx";
+import StaffOrderListPage from "./pages/staff/StaffOrderListPage.jsx";
+import StaffInventoryPage from "./pages/staff/StaffInventoryPage.jsx";
+import WalkInOrderPage from "./pages/staff/WalkInOrderPage.jsx";
+import MaintenancePage from "./pages/staff/MaintenancePage.jsx";
+import TimelinePage from "./pages/staff/TimelinePage.jsx";
 import ProductListPage from "./pages/products/ProductListPage.jsx";
 import ProductDetailPage from "./pages/products/ProductDetailPage.jsx";
 import AboutPage from "./pages/info/AboutPage.jsx";
@@ -25,22 +37,19 @@ import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
+import PaymentPage from "./pages/payment/PaymentPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
+import CartPage from "./pages/cart/CartPage.jsx";
+import CheckoutPage from "./pages/cart/CheckoutPage.jsx";
 import { useAuth } from "./auth/AuthContext.jsx";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import RequireRole from "./auth/RequireRole.jsx";
 import GuestOnly from "./auth/GuestOnly.jsx";
-import { POPULAR_PRODUCTS } from "./data/products.js";
 import "./styles/flows.css";
-
-// Dữ liệu demo cho Tổng quan staff/admin và /orders (Iter2/3 thay bằng API)
-const initialStock = POPULAR_PRODUCTS.map((product) => ({ ...product, status: "available" }));
 
 export default function App() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const [items, setItems] = useState(initialStock);
-  const [orders, setOrders] = useState([]);
 
   // Chỉ ẩn Header/Footer site khi user THỰC SỰ được vào khu dashboard đó
   const inStaff = /^\/staff(\/|$)/.test(pathname);
@@ -49,20 +58,41 @@ export default function App() {
     (inAdmin && user?.role === "ADMIN") ||
     (inStaff && (user?.role === "STAFF" || user?.role === "ADMIN"));
 
-  const setOrderStatus = (id, status) => setOrders((all) => all.map((order) => order.id === id ? { ...order, status } : order));
+  // Mật khẩu tạm do admin cấp: phải đổi trước khi vào bất kỳ trang nào khác (vẫn đăng xuất được từ trang đó)
+  if (user?.mustChangePassword && pathname !== "/account/password") {
+    return <Navigate to="/account/password" replace />;
+  }
 
   return (
     <>
       <IconSprite />
       {!hideSiteChrome && <Header />}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/products" element={<ProductListPage />} />
-        <Route path="/products/:slug" element={<ProductDetailPage />} />
-        <Route path="/orders" element={<Navigate to="/account/rentals" replace />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/faq" element={<FaqPage />} />
-        <Route path="/policy" element={<PolicyPage />} />
+        {/* Trang khách: có thanh icon */}
+        <Route element={<CustomerLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/products" element={<ProductListPage />} />
+          <Route path="/products/:slug" element={<ProductDetailPage />} />
+          <Route path="/orders" element={<Navigate to="/account/rentals" replace />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/policy" element={<PolicyPage />} />
+
+          <Route element={<RequireAuth />}>
+            <Route path="/account/profile" element={<ProfilePage />} />
+            <Route path="/account/password" element={<ChangePasswordPage />} />
+            <Route element={<RequireRole roles={["CUSTOMER"]} />}>
+              <Route path="/account/rentals" element={<MyRentalsPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
+              <Route path="/payment/:orderId" element={<PaymentPage />} />
+              <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
         {/* Chỉ cho khách chưa đăng nhập */}
         <Route element={<GuestOnly />}>
@@ -73,47 +103,39 @@ export default function App() {
 
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Yêu cầu đăng nhập */}
+        {/* Khu nhân viên, quản trị: bố cục riêng */}
         <Route element={<RequireAuth />}>
-          <Route path="/account/profile" element={<ProfilePage />} />
-          <Route path="/account/password" element={<ChangePasswordPage />} />
-          <Route element={<RequireRole roles={["CUSTOMER"]} />}>
-            <Route path="/account/rentals" element={<MyRentalsPage />} />
-            <Route path="/account/rentals/:id" element={<MyRentalDetailPage />} />
-            <Route path="/payment/:orderId/result" element={<PaymentResultPage />} />
-          </Route>
-
           <Route element={<RequireRole roles={["STAFF", "ADMIN"]} />}>
             <Route path="/staff" element={<DashboardLayout />}>
-              <Route
-                index
-                element={
-                  <StaffHomePage
-                    orders={orders}
-                    items={items}
-                    setOrderStatus={setOrderStatus}
-                    setItems={setItems}
-                  />
-                }
-              />
+              <Route index element={<StaffHomePage />} />
               <Route path="products" element={<StaffProductListPage />} />
               <Route path="products/new" element={<StaffProductFormPage />} />
               <Route path="products/:id/edit" element={<StaffProductFormPage />} />
               <Route path="products/:id/media" element={<StaffProductMediaPage />} />
+              <Route path="inventory" element={<StaffInventoryPage />} />
+              <Route path="orders" element={<StaffOrderListPage />} />
+              <Route path="orders/:id" element={<StaffOrderDetailPage />} />
+              <Route path="walk-in" element={<WalkInOrderPage />} />
+              <Route path="timeline" element={<TimelinePage />} />
+              <Route path="maintenance" element={<MaintenancePage />} />
+              <Route path="customers" element={<CustomerListPage />} />
+              <Route path="customers/:id" element={<CustomerDetailPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
 
           <Route element={<RequireRole roles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardLayout />}>
-              <Route index element={<AdminHomePage orders={orders} items={items} />} />
+              <Route index element={<AdminHomePage />} />
+              <Route path="accounts" element={<AccountListPage />} />
+              <Route path="accounts/:id" element={<AccountDetailPage />} />
+              <Route path="payments" element={<PaymentListPage />} />
+              <Route path="settings" element={<SettingsPage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
         </Route>
-
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {!hideSiteChrome && <Footer />}
     </>

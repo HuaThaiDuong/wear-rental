@@ -19,6 +19,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
@@ -26,6 +28,7 @@ import com.rentwear.common.ApiException;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.config.TimeConfig;
 import com.rentwear.inventory.InventoryItemRepository;
+import com.rentwear.maintenance.MaintenanceService;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
 import com.rentwear.product.Product;
@@ -52,9 +55,11 @@ class StaffProductServiceTest {
     private final CategoryRepository categoryRepository = mock();
     private final OccasionRepository occasionRepository = mock();
     private final InventoryItemRepository inventoryItemRepository = mock();
+    private final MaintenanceService maintenance = mock();
     private final StaffProductService service = new StaffProductService(
             productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository,
             new MediaUrls("http://localhost:8080"), inventoryItemRepository, mock(OrderExpiryService.class),
+            maintenance, new TransactionTemplate(mock(PlatformTransactionManager.class)),
             Clock.fixed(Instant.parse("2026-12-16T03:00:00Z"), TimeConfig.VIETNAM));
 
     private static ProductRequest request(String slug, long price, List<Long> occasionIds) {
@@ -88,6 +93,7 @@ class StaffProductServiceTest {
     private static ProductItem item(ProductItemStatus status) {
         ProductItem i = new ProductItem();
         i.setId(31L);
+        i.setProduct(product(51L, "vest"));
         i.setCode("VS-001-DEN-M-01");
         i.setSize(ProductSize.M);
         i.setStatus(status);
@@ -217,20 +223,20 @@ class StaffProductServiceTest {
 
     @Test
     void itemCurrentlyRented_isItemRented() {
-        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.RENTED)));
+        given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item(ProductItemStatus.RENTED)));
         assertCode(() -> service.changeItemStatus(51L, 31L, "CLEANING"), "ITEM_RENTED");
     }
 
     @Test
     void retiredBackToAvailable_isAllowed() {
-        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.RETIRED)));
+        given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item(ProductItemStatus.RETIRED)));
         assertThat(service.changeItemStatus(51L, 31L, "AVAILABLE").status()).isEqualTo(ProductItemStatus.AVAILABLE);
     }
 
     @Test
     void bookedItem_toRepairOrRetired_isItemBooked_otherStatusAllowed() {
         ProductItem item = item(ProductItemStatus.AVAILABLE);
-        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item));
+        given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item));
         RentalOrder order = new RentalOrder();
         order.setId(123L);
         RentalOrderItem booking = new RentalOrderItem();
@@ -242,24 +248,27 @@ class StaffProductServiceTest {
         for (String status : List.of("REPAIR", "RETIRED")) {
             assertThatThrownBy(() -> service.changeItemStatus(51L, 31L, status))
                     .hasFieldOrPropertyWithValue("code", "ITEM_BOOKED")
-                    .hasMessage("Bộ đồ đã có đơn RW000123 từ 20/12, xử lý đơn đó trước");
+                    .hasMessage("Bộ đồ đã có đơn RW000123 từ 20/12, xử lý đơn đó trước"
+                            + " hoặc dùng trang Bảo trì để tự đổi đơn");
         }
         assertThat(item.getStatus()).isEqualTo(ProductItemStatus.AVAILABLE);
         verify(itemRepository, never()).save(any());
+        verify(maintenance, never()).syncWithItem(any(), any());
 
         assertThat(service.changeItemStatus(51L, 31L, "CLEANING").status()).isEqualTo(ProductItemStatus.CLEANING);
         verify(itemRepository).save(item);
+        verify(maintenance).syncWithItem(item, null);
     }
 
     @Test
     void itemWithoutUpcomingBooking_canBeRetired() { // lịch đã qua: findUpcoming trả rỗng
-        given(itemRepository.findByIdAndProductId(31L, 51L)).willReturn(Optional.of(item(ProductItemStatus.AVAILABLE)));
+        given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item(ProductItemStatus.AVAILABLE)));
         assertThat(service.changeItemStatus(51L, 31L, "RETIRED").status()).isEqualTo(ProductItemStatus.RETIRED);
     }
 
     @Test
     void itemOfOtherProduct_isNotFound() {
-        given(itemRepository.findByIdAndProductId(31L, 52L)).willReturn(Optional.empty());
+        given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item(ProductItemStatus.AVAILABLE)));
         assertCode(() -> service.changeItemStatus(52L, 31L, "CLEANING"), "NOT_FOUND");
     }
 

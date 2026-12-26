@@ -1,0 +1,123 @@
+/* Trang Bảo trì (/staff/maintenance). Tiền tố .mt-. Bảng, tab, bộ lọc dùng lại .so-list-* (staff-orders.css),
+   ô trong hộp thoại dùng lại .ops-* (staff-order-ops.css) */
+
+.dash .mt-kpis { margin-bottom: 0; }
+.dash .mt-kpi--late { border-color: #e6b8b6; background: var(--bad-bg); }
+.dash .mt-kpi--late b,
+.dash .mt-kpi--late small { color: var(--bad); }
+
+/* Dính trên đầu khung cuộn: thao tác ở cuối bảng vẫn thấy kết quả */
+.dash .mt-notice {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash .mt-notice button { flex: none; width: 28px; height: 28px; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; }
+
+.dash .mt-toolbar { align-items: center; }
+.dash .mt-toolbar > select.inp { width: auto; min-width: 200px; }
+
+.dash .mt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dash .mt-check input { width: 18px; height: 18px; accent-color: var(--b500); }
+
+.dash .mt-table { min-width: 980px; }
+.dash .mt-table a { color: var(--b700); font-weight: 600; }
+.dash .mt-table a:hover { text-decoration: underline; }
+.dash .mt-nowrap { white-space: nowrap; }
+
+.dash .mt-item { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.dash .mt-item strong { display: block; font-weight: 600; }
+.dash .mt-item a { white-space: nowrap; }
+
+.dash .mt-item img,
+.dash .mt-item__empty {
+  width: 42px;
+  height: 50px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--soft);
+}
+
+.dash .mt-item__empty { display: grid; place-items: center; color: var(--muted); }
+
+.dash .mt-due { min-width: 140px; }
+.dash .mt-due--late,
+.dash .mt-table .mt-due--late a { color: var(--bad); }
+.dash .mt-due--late b { display: block; }
+
+.dash .mt-note { min-width: 130px; max-width: 220px; overflow-wrap: anywhere; }
+.dash .mt-actions { display: flex; gap: 6px; }
+.dash .mt-actions .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.dash .mt-state { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+/* ---------- Báo cáo đổi đơn ---------- */
+.dash .mt-report {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r2);
+  background: #fff;
+  box-shadow: var(--sh);
+  outline: none;
+}
+
+.dash .mt-report__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dash .mt-report h2 { font-size: 15px; overflow-wrap: anywhere; }
+.dash .mt-report h3 { font-size: 13.5px; }
+.dash .mt-report__group { padding: 10px 12px; border-radius: var(--r); background: var(--ok-bg); }
+.dash .mt-report__group--failed { border: 1px solid #f0b27a; background: #fff1e2; color: #7a3a00; }
+.dash .mt-report ul { display: grid; gap: 4px; margin-top: 4px; padding-left: 18px; }
+.dash .mt-report li { overflow-wrap: anywhere; }
+.dash .mt-report a { font-weight: 700; text-decoration: underline; }
+
+/* ---------- Gợi ý bộ đồ trong hộp Tạo phiếu (ngoài khung .dash) ---------- */
+.mt-options {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.mt-options li + li { border-top: 1px solid var(--border); }
+
+.mt-options button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mt-options button:hover:not(:disabled),
+.mt-options button:focus-visible { background: var(--green-50); }
+.mt-options button:disabled { background: var(--bg); color: var(--muted); cursor: not-allowed; }
+
+@media (max-width: 767px) {
+  .dash .mt-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .dash .mt-kpis .kpi { padding: 10px; }
+}
+
+@media (max-width: 560px) {
+  .dash .mt-toolbar > select.inp { width: 100%; }
+}

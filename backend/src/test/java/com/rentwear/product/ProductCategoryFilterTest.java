@@ -26,12 +26,16 @@ import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 @WebMvcTest(value = ProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class ProductCategoryFilterTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private ProductService productService;

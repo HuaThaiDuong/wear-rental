@@ -1,0 +1,83 @@
+/* Trang thanh toán admin (/admin/payments) */
+.dash .pay-page { display: grid; gap: 16px; min-width: 0; }
+.dash .pay-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dash .pay-head h1 { margin: 0; font-size: 20px; }
+
+.dash .pay-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.dash .pay-sum-card { padding: 14px 16px; border: 1px solid var(--line, #e4e7ec); border-radius: 12px; background: #fff; display: grid; gap: 4px; }
+.dash .pay-sum-card span { font-size: 12.5px; color: var(--ink-2, #667085); font-weight: 600; }
+.dash .pay-sum-card b { font-size: 20px; color: #17231a; font-variant-numeric: tabular-nums; }
+.dash .pay-sum-card small { font-size: 12px; color: var(--ink-2, #667085); }
+
+.dash .pay-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line, #e4e7ec); }
+.dash .pay-tab {
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-2, #667085);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dash .pay-tab[aria-selected="true"] {
+  color: var(--green-700, #40813d);
+  border-bottom-color: var(--green-700, #40813d);
+}
+
+.dash .pay-toolbar { display: grid; gap: 10px; }
+.dash .pay-search { display: flex; width: 100%; gap: 8px; }
+.dash .pay-search .inp { flex: 1; min-width: 0; }
+.dash .pay-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; align-items: end; }
+.dash .pay-field { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2, #667085); min-width: 0; }
+.dash .pay-field .inp { width: 100%; min-width: 0; }
+
+.dash .pay-card { min-width: 0; overflow: hidden; }
+.dash .pay-scroll { width: 100%; overflow-x: auto; }
+.dash .pay-table { min-width: 1180px; }
+.dash .pay-nowrap { white-space: nowrap; }
+.dash .pay-time { white-space: nowrap; }
+.dash .pay-ref {
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dash .pay-actor { min-width: 170px; }
+.dash .pay-table th.pay-act,
+.dash .pay-table td.pay-act {
+  position: sticky;
+  right: 0;
+  background: #fff;
+  border-left: 1px solid var(--line, #e4e7ec);
+  box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+}
+.dash .pay-code { color: var(--green-700, #40813d); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.dash .pay-code:hover { text-decoration: underline; }
+.dash .pay-amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash .pay-amt--charge { color: #1f7a3a; }
+.dash .pay-amt--refund { color: #b42318; }
+.dash .pay-sub { display: block; font-size: 12px; color: var(--ink-2, #667085); }
+
+.pay-modal-form { display: grid; gap: 12px; }
+.pay-modal-confirm { margin: 0; font-size: 14px; font-weight: 600; color: #17231a; }
+.pay-modal-err { margin: 0; color: #b42318; font-size: 13px; }
+.pay-modal-note {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #d3d7ce;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .dash .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .dash .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dash .pay-sum-card { padding: 11px 12px; }
+  .dash .pay-sum-card b { font-size: 16px; }
+}

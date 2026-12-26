@@ -90,6 +90,7 @@ public class PaymentService {
         Payment p = new Payment();
         p.setOrder(order);
         p.setType(PaymentType.CHARGE);
+        p.setPurpose(PaymentPurpose.RENTAL);
         p.setMethod(PaymentMethod.VNPAY);
         p.setStatus(PaymentStatus.PENDING);
         p.setAmount(order.getTotalAmount());
