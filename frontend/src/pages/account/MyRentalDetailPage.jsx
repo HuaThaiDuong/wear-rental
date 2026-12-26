@@ -347,6 +347,12 @@ export default function MyRentalDetailPage() {
               <span>Tiền thuê</span>
               <span>{formatVND(order.rentalFee)}</span>
             </div>
+            {order.discountAmount > 0 && (
+              <div className="rental-money__row rental-money__row--discount">
+                <span>Giảm giá ({order.voucherCode})</span>
+                <span>−{formatVND(order.discountAmount)}</span>
+              </div>
+            )}
             <div className="rental-money__row">
               <span>Tiền cọc</span>
               <span>{formatVND(order.depositAmount)}</span>
