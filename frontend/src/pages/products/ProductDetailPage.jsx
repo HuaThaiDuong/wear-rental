@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { useCart } from "../../cart/CartContext.jsx";
 import Icon from "../../components/Icon.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
+import ProductReviews from "../../components/reviews/ProductReviews.jsx";
 import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
 import ProductGallery from "../../components/rental/ProductGallery.jsx";
 import SizeChart from "../../components/rental/SizeChart.jsx";
@@ -108,6 +109,7 @@ function ProductDetail({ slug }) {
           <p className="detail-description">{product.description}</p>
         </section>
       )}
+      <ProductReviews key={product.slug} slug={product.slug} />
       <Policies />
       <SimilarProducts product={product} />
     </main>

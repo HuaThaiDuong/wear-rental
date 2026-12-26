@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { formatVND } from "../utils/format.js";
 import { toQuery } from "../utils/query.js";
 import Icon from "./Icon.jsx";
+import HeartButton from "./HeartButton.jsx";
 import "../styles/product-card.css";
 
 // Thẻ sản phẩm dùng chung (Home, /products). product là ProductCardDto (contract products mục 2).
@@ -16,6 +17,7 @@ export default function ProductCard({ product: p, linkParams = {}, hideStock = f
         ) : (
           <Icon name="i-hanger" size={36} />
         )}
+        <HeartButton productId={p.id} productName={p.name} />
       </div>
       <div className="product__body">
         <h3>{p.name}</h3>
