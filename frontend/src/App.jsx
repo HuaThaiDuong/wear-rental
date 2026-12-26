@@ -8,6 +8,7 @@ import HomePage from "./pages/HomePage.jsx";
 import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
 import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
+import SizeChartPage from "./pages/admin/SizeChartPage.jsx";
 import AccountListPage from "./pages/admin/AccountListPage.jsx";
 import AccountDetailPage from "./pages/admin/AccountDetailPage.jsx";
 import SettingsPage from "./pages/admin/SettingsPage.jsx";
@@ -138,6 +139,7 @@ export default function App() {
               <Route path="payments" element={<PaymentListPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
+              <Route path="size-charts" element={<SizeChartPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

@@ -7,6 +7,7 @@ import Icon from "../../components/Icon.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
 import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
 import ProductGallery from "../../components/rental/ProductGallery.jsx";
+import SizeChart from "../../components/rental/SizeChart.jsx";
 import VariantPicker from "../../components/rental/VariantPicker.jsx";
 import { formatPolicyValue } from "../../utils/catalog.js";
 import { addDays, formatDate, formatDateShort, monthGrid, readDate, rentalDays, todayVN } from "../../utils/dates.js";
@@ -94,7 +95,7 @@ function ProductDetail({ slug }) {
             </div>
           )}
           {product.variants.length > 0 ? (
-            <RentalForm product={product} path={path} sizeChart={product.media.find(isSizeChart)?.url} />
+            <RentalForm product={product} path={path} sizeChart={<SizeChart categorySlug={category.slug} imageUrl={product.media.find(isSizeChart)?.url} />} />
           ) : (
             <p className="detail-soldout">Tạm hết đồ</p>
           )}

@@ -30,7 +30,7 @@ export default function VariantPicker({ variants, size, variant, quantity, maxQu
         </div>
       </div>
       <Modal open={chartOpen} title="Bảng size" onClose={() => setChartOpen(false)}>
-        <img className="size-chart" src={sizeChart} alt="Bảng size" />
+        {sizeChart}
       </Modal>
 
       {ofSize.some((v) => v.color) && (

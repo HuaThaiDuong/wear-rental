@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
+import DownloadButton from "../../components/DownloadButton.jsx";
 import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import OrderEventsTimeline from "../../components/staff/OrderEventsTimeline.jsx";
@@ -213,6 +214,7 @@ export default function StaffOrderDetailPage() {
   const paidTotal = (detail.payments ?? [])
     .filter((p) => p.type === "CHARGE" && p.status === "PAID")
     .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+  const hasContract = ["CONFIRMED", "PICKED_UP", "RETURNED", "COMPLETED"].includes(detail.status);
 
   return (
     <div className="so-page">
@@ -249,7 +251,7 @@ export default function StaffOrderDetailPage() {
           </p>
         </div>
 
-        {(detail.canPickup || detail.canReturn || detail.canConfirmPayment || detail.canCancel) && (
+        {(detail.canPickup || detail.canReturn || detail.canConfirmPayment || detail.canCancel || hasContract) && (
           <div className="so-head__actions">
             {detail.canPickup && (
               <button type="button" className="btn pri" onClick={() => openModal({ type: "pickup" })}>
@@ -270,6 +272,11 @@ export default function StaffOrderDetailPage() {
               <button type="button" className="btn" onClick={openCancelModal}>
                 Hủy đơn
               </button>
+            )}
+            {hasContract && (
+              <DownloadButton className="btn" path={`/staff/orders/${detail.id}/contract`} filename={`hop-dong-${detail.code}.pdf`}>
+                Tải hợp đồng
+              </DownloadButton>
             )}
           </div>
         )}
