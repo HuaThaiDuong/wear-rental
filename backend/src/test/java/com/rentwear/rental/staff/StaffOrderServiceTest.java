@@ -70,6 +70,7 @@ import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
+import com.rentwear.voucher.VoucherService;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -105,7 +106,7 @@ class StaffOrderServiceTest {
                 cancellation);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
-                policies, expiry, cancellation, mapper, mock(CartService.class),
+                policies, expiry, cancellation, mapper, mock(CartService.class), mock(VoucherService.class),
                 mock(OrderEventService.class), mock(AppNotifier.class), clock);
         service = new StaffOrderService(orderRepository, userRepository, orderService, mapper, expiry, jobRunner,
                 new TransactionTemplate(txManager), em, clock);

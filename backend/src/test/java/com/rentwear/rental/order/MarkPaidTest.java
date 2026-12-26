@@ -56,6 +56,7 @@ import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.user.User;
+import com.rentwear.voucher.VoucherService;
 
 class MarkPaidTest {
     private static final Instant NOW = Instant.parse("2026-12-16T03:00:00Z");
@@ -67,6 +68,7 @@ class MarkPaidTest {
     private final RentalPolicies policies = mock();
     private final OrderEventService events = mock();
     private final AppNotifier notifier = mock();
+    private final VoucherService vouchers = mock();
     private final OrderService service;
     private final Product vest = new Product();
     private RentalOrder order;
@@ -78,7 +80,7 @@ class MarkPaidTest {
                 cancellation);
         service = new OrderService(orderRepository, mock(CartItemRepository.class), mock(StoreRepository.class),
                 paymentRepository, availability, new RentalDates(clock, policies), policies,
-                mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), events,
+                mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), vouchers, events,
                 notifier, clock);
     }
 
@@ -146,6 +148,7 @@ class MarkPaidTest {
         assertThat(vest.getRentCount()).isEqualTo(9);
         verify(events).log(123L, OrderEventType.PAID, "Khách thanh toán online 4.800.000đ", null);
         verify(notifier).publish(NotificationKind.ORDER_CONFIRMED, 123L);
+        verifyNoInteractions(vouchers);
     }
 
     @Test
@@ -173,6 +176,10 @@ class MarkPaidTest {
         verify(availability).isItemFree(13L, START, START.plusDays(2), 123L);
         verify(availability).isItemFree(14L, START, START.plusDays(2), 123L);
         assertThat(vest.getRentCount()).isEqualTo(9);
+        // Tiền về trễ: lượt mã giảm giá bật lại sau khi chắc chắn giữ được đồ
+        InOrder o = inOrder(orderRepository, vouchers);
+        o.verify(orderRepository).flush();
+        o.verify(vouchers).restore(order);
     }
 
     @Test
@@ -222,6 +229,7 @@ class MarkPaidTest {
                 "Hệ thống hủy đơn: " + OrderService.LATE_PAYMENT_REASON, null);
         verify(notifier).publish(NotificationKind.ORDER_CANCELLED, 123L);
         assertThat(vest.getRentCount()).isEqualTo(7);
+        verifyNoInteractions(vouchers); // đơn bị hủy, hoàn tiền: lượt vẫn là đã trả lại
     }
 
     @Test

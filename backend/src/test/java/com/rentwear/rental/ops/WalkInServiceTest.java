@@ -79,6 +79,7 @@ import com.rentwear.user.Role;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 import com.rentwear.user.UserStatus;
+import com.rentwear.voucher.VoucherService;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -125,7 +126,7 @@ class WalkInServiceTest {
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class), storeRepository,
                 paymentRepository, availability, dates, policies, expiry, cancellation, mapper,
-                mock(CartService.class), events, mock(AppNotifier.class), clock);
+                mock(CartService.class), mock(VoucherService.class), events, mock(AppNotifier.class), clock);
         StaffOrderService staffOrders = new StaffOrderService(orderRepository, userRepository, orderService, mapper,
                 expiry, mock(JobRunner.class), tx, em, clock);
         PickupService pickup = new PickupService(orderRepository, userRepository, staffOrders,
