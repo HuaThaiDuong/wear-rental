@@ -38,6 +38,15 @@ app:
   security:
     # Header chứa IP thật của khách. Render: CF-Connecting-IP. Để trống: dùng địa chỉ kết nối (máy dev)
     client-ip-header: ${CLIENT_IP_HEADER:}
+    login-max-failures: 5       # sai mật khẩu từng này lần trong login-lock thì khóa đăng nhập email đó login-lock
+    login-lock: 15m
+    reset-emails-per-hour: 3    # mỗi tài khoản
+    # POST /api/auth/{tên}, đếm theo IP. login để rộng vì cả lớp dùng chung một IP mạng trường
+    rate-limits:
+      login: { max: 30, window: 5m }
+      register: { max: 10, window: 60m }
+      forgot-password: { max: 5, window: 15m }
+      reset-password: { max: 10, window: 15m }
   frontend-url: ${FRONTEND_URL:http://localhost:5173}   # link trong email, đường về sau VNPay
   # Địa chỉ public của backend. DB lưu ảnh dạng /images/...; API ghép thành link đầy đủ (MediaUrls)
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}

@@ -2,11 +2,14 @@ package com.rentwear.security;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Arrays;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,6 +35,15 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.filter.CorsFilter;
 
 import com.rentwear.common.ErrorResponse;
 
@@ -44,7 +56,9 @@ import tools.jackson.databind.ObjectMapper;
  * Lỗi 401/403 ở tầng filter (GlobalExceptionHandler không bắt được) trả JSON { code, message }.
  */
 @Configuration
+@EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
+    private static final String[] SWAGGER = {"/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html"};
 
     private final SecretKey jwtKey;
     private final ObjectMapper objectMapper;
@@ -55,7 +69,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityProperties props) throws Exception {
         // Có token nhưng hỏng/sai chữ ký/hết hạn → OAuth2AuthenticationException; không gửi token → lỗi khác
         AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
             if (isRevoked(ex)) {
@@ -79,6 +93,21 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 // Dùng CorsConfig có sẵn, để preflight và lỗi 401/403 vẫn có header CORS
                 .cors(Customizer.withDefaults())
+                // Sau CorsFilter: lỗi 429 thiếu header CORS thì trình duyệt báo "Không kết nối được máy chủ".
+                // Tạo tại đây, không phải @Component: Spring Boot sẽ gắn thêm một lần ngoài chuỗi bảo mật
+                .addFilterAfter(new RateLimitFilter(props, new RateLimiter(Clock.systemUTC()), objectMapper),
+                        CorsFilter.class)
+                .headers(h -> h
+                        // Sau Render app chỉ thấy http, mặc định của Spring sẽ không gửi HSTS
+                        .httpStrictTransportSecurity(hsts -> hsts.requestMatcher(AnyRequestMatcher.INSTANCE))
+                        .referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=()"))
+                        // Swagger UI cần chạy script
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(new OrRequestMatcher(Arrays.stream(SWAGGER)
+                                        .map(PathPatternRequestMatcher::pathPattern).toArray(RequestMatcher[]::new))),
+                                new StaticHeadersWriter("Content-Security-Policy",
+                                        "default-src 'none'; frame-ancestors 'none'"))))
                 // Xét từ trên xuống, dòng đầu tiên khớp thì áp dụng
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -87,7 +116,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**",
                                 "/api/stores/**", "/api/health", "/images/**",
                                 "/api/occasions/**", "/api/policies/**").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(SWAGGER).permitAll()
                         .requestMatchers("/error").permitAll()
                         // VNPay gọi IPN và đưa khách về return, không có token; PaymentService tự kiểm chữ ký
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn",
