@@ -16,10 +16,11 @@ export function clearToken() {
 }
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, retryAfterSeconds) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds; // chỉ có ở lỗi 429
   }
 }
 
@@ -56,10 +57,12 @@ async function send(method, path, body) {
 
   let code = "UNKNOWN";
   let message = `Lỗi ${res.status}`;
+  let retryAfterSeconds;
   try {
     const data = await res.json();
     if (data?.code) code = data.code;
     if (data?.message) message = data.message;
+    retryAfterSeconds = data?.retryAfterSeconds;
   } catch {
     // Giữ code/message mặc định nếu không đọc được JSON
   }
@@ -71,7 +74,7 @@ async function send(method, path, body) {
     if (unauthorizedHandler) unauthorizedHandler(code);
   }
 
-  throw new ApiError(res.status, code, message);
+  throw new ApiError(res.status, code, message, retryAfterSeconds);
 }
 
 async function request(method, path, body) {

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { homePathFor, safeRedirect } from "../../auth/redirect.js";
+import RetryCountdown from "../../components/RetryCountdown.jsx";
 import { validateEmail, validateRequiredPassword } from "../../utils/validators.js";
 import "../../styles/forms.css";
 
@@ -17,6 +18,7 @@ export default function LoginPage() {
   const [touched, setTouched] = useState({});
   const [alert, setAlert] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [blocked, setBlocked] = useState(null); // lỗi 429 đang phải chờ
 
   const validateField = (name, value) => {
     if (name === "email") return validateEmail(value);
@@ -25,7 +27,11 @@ export default function LoginPage() {
   };
 
   const updateField = (name, value) => {
-    if (name === "email") setEmail(value);
+    if (name === "email") {
+      setEmail(value);
+      // Khóa tạm tính theo email: đổi sang email khác thì đăng nhập được ngay
+      if (blocked?.code === "LOGIN_LOCKED") setBlocked(null);
+    }
     if (name === "password") setPassword(value);
     setDirty((current) => ({ ...current, [name]: true }));
     if (dirty[name] || touched[name]) {
@@ -44,7 +50,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || blocked) return;
 
     setAlert("");
     const normalizedEmail = email.trim();
@@ -69,6 +75,7 @@ export default function LoginPage() {
         homePathFor(response.user.role);
       navigate(destination, { replace: true });
     } catch (error) {
+      if (error?.retryAfterSeconds) setBlocked(error);
       setAlert(
         error?.code === "NETWORK_ERROR"
           ? "Không kết nối được máy chủ, vui lòng thử lại"
@@ -157,7 +164,8 @@ export default function LoginPage() {
           <Link className="flow-link" to="/register">Chưa có tài khoản? Đăng ký</Link>
         </div>
 
-        <button className="btn-primary" type="submit" disabled={isSubmitting}>
+        <RetryCountdown error={blocked} onDone={() => { setBlocked(null); setAlert(""); }} />
+        <button className="btn-primary" type="submit" disabled={isSubmitting || Boolean(blocked)}>
           {isSubmitting ? "Đang xử lý..." : "Đăng nhập"}
         </button>
       </form>
