@@ -7,11 +7,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.mail.PasswordMailer;
+import com.rentwear.security.LoginThrottleService;
+import com.rentwear.security.SecurityProperties;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
@@ -37,8 +42,10 @@ class PasswordResetServiceTest {
     private final PasswordEncoder passwordEncoder = mock();
     private final TokenVersionService tokenVersions = mock();
     private final PasswordMailer passwordMailer = mock();
+    private final LoginThrottleService throttles = mock();
     private final PasswordResetService service = new PasswordResetService(userRepository, tokenRepository,
-            passwordEncoder, tokenVersions, passwordMailer);
+            passwordEncoder, tokenVersions, passwordMailer, throttles,
+            new SecurityProperties("", 5, Duration.ofMinutes(15), 3, Map.of()));
 
     private static User user(UserStatus status) {
         User user = new User();
@@ -61,7 +68,7 @@ class PasswordResetServiceTest {
 
     private void assertResetRejected() {
         assertThatThrownBy(() -> service.reset(RESET)).hasFieldOrPropertyWithValue("code", "INVALID_RESET_TOKEN");
-        verifyNoInteractions(passwordEncoder, tokenVersions, passwordMailer);
+        verifyNoInteractions(passwordEncoder, tokenVersions, passwordMailer, throttles);
     }
 
     @Test
@@ -101,6 +108,18 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void forgot_overThreePerHour_sendsNothing_andKeepsLastLinkUsable() {
+        given(userRepository.findByEmail("a@b.vn")).willReturn(Optional.of(user(UserStatus.ACTIVE)));
+        given(tokenRepository.countByUserIdAndCreatedAtAfter(eq(3L), any())).willReturn(3);
+
+        service.forgot(new ForgotPasswordRequest("a@b.vn"));
+
+        verify(tokenRepository, never()).markUnusedAsUsed(any(), any());
+        verify(tokenRepository, never()).save(any());
+        verifyNoInteractions(passwordMailer);
+    }
+
+    @Test
     void reset_validToken_changesPasswordAndMarksUsed_revokesOldTokens() {
         User user = user(UserStatus.ACTIVE);
         user.setMustChangePassword(true);
@@ -115,6 +134,7 @@ class PasswordResetServiceTest {
         assertThat(token.getUsedAt()).isNotNull();
         assertThat(user.isMustChangePassword()).isFalse();
         verify(tokenVersions).bump(3L);
+        verify(throttles).clear("a@b.vn");
         verify(passwordMailer).passwordChanged(user);
     }
 

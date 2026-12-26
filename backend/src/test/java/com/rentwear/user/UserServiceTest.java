@@ -32,7 +32,7 @@ class UserServiceTest {
     private final TokenService tokenService = mock();
     private final PasswordMailer passwordMailer = mock();
     private final UserService service = new UserService(userRepository, passwordEncoder, tokenVersions,
-            new AuthService(userRepository, passwordEncoder, tokenService), passwordMailer);
+            new AuthService(userRepository, passwordEncoder, tokenService, mock(), mock()), passwordMailer);
     private final User user = new User();
 
     @BeforeEach

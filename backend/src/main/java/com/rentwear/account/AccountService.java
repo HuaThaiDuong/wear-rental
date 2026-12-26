@@ -19,6 +19,7 @@ import com.rentwear.account.dto.CreateAccountResponse;
 import com.rentwear.account.dto.TemporaryPasswordResponse;
 import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
+import com.rentwear.security.LoginThrottleService;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.Role;
 import com.rentwear.user.User;
@@ -36,6 +37,7 @@ public class AccountService {
     private final AccountRepository repository;
     private final TokenVersionService tokenVersions;
     private final PasswordEncoder passwordEncoder;
+    private final LoginThrottleService throttles;
     private final EntityManager em;
     private final Clock clock;
 
@@ -139,6 +141,7 @@ public class AccountService {
         user.setPasswordHash(passwordEncoder.encode(temporary));
         user.setMustChangePassword(true);
         saveAndRevoke(user);
+        throttles.clear(user.getEmail());
         return new TemporaryPasswordResponse(temporary);
     }
 

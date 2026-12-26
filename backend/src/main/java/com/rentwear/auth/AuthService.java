@@ -7,24 +7,40 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.auth.dto.LoginRequest;
 import com.rentwear.auth.dto.RegisterRequest;
 import com.rentwear.common.ApiException;
+import com.rentwear.security.LoginThrottleService;
 import com.rentwear.security.TokenService;
+import com.rentwear.user.Role;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 import com.rentwear.user.UserService;
 import com.rentwear.user.UserStatus;
 
-import lombok.RequiredArgsConstructor;
-
 @Service
-@RequiredArgsConstructor
 public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final LoginThrottleService throttles;
+    private final AuditService auditService;
+    // So với chuỗi này khi email không có tài khoản, để thời gian trả lời như nhau
+    private final String dummyHash;
+
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, TokenService tokenService,
+            LoginThrottleService throttles, AuditService auditService) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+        this.throttles = throttles;
+        this.auditService = auditService;
+        this.dummyHash = passwordEncoder.encode("khong-co-tai-khoan");
+    }
 
     // Không đặt @Transactional: createdAt do DB điền, phải đọc lại user sau khi lệnh lưu đã commit
     public AuthResponse register(RegisterRequest request) {
@@ -45,14 +61,25 @@ public class AuthService {
         return toAuthResponse(userRepository.findByEmail(email).orElseThrow());
     }
 
+    // Không đặt @Transactional: lần đếm sai mật khẩu phải được lưu dù request trả lỗi
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(normalizeEmail(request.email()))
-                .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
-                        "Email hoặc mật khẩu không đúng"));
+        String email = normalizeEmail(request.email());
+        throttles.requireNotLocked(email);
+        User user = userRepository.findByEmail(email).orElse(null);
+        boolean matches = passwordEncoder.matches(request.password(), user == null ? dummyHash : user.getPasswordHash());
+        if (user == null || !matches) {
+            throw throttles.recordFailure(email)
+                    .orElseGet(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
+                            "Email hoặc mật khẩu không đúng"));
+        }
+        throttles.clear(email);
         if (user.getStatus() == UserStatus.LOCKED) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_LOCKED",
                     "Tài khoản đã bị khóa, vui lòng liên hệ cửa hàng");
+        }
+        if (user.getRole() != Role.CUSTOMER) {
+            auditService.logAs(user.getId(), email, AuditAction.LOGIN_SUCCESS, AuditTarget.ACCOUNT, user.getId(), email,
+                    null);
         }
         return toAuthResponse(user);
     }

@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Optional;
 
@@ -15,9 +18,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.auth.dto.LoginRequest;
 import com.rentwear.auth.dto.RegisterRequest;
+import com.rentwear.common.ApiException;
+import com.rentwear.security.LoginThrottleService;
 import com.rentwear.security.TokenService;
 import com.rentwear.user.Role;
 import com.rentwear.user.User;
@@ -32,7 +40,10 @@ class AuthServiceTest {
     private final UserRepository userRepository = mock();
     private final PasswordEncoder passwordEncoder = mock();
     private final TokenService tokenService = mock();
-    private final AuthService service = new AuthService(userRepository, passwordEncoder, tokenService);
+    private final LoginThrottleService throttles = mock();
+    private final AuditService auditService = mock();
+    private AuthService service = new AuthService(userRepository, passwordEncoder, tokenService, throttles,
+            auditService);
 
     private static User user(UserStatus status) {
         User user = new User();
@@ -101,5 +112,52 @@ class AuthServiceTest {
                 .hasFieldOrPropertyWithValue("code", "ACCOUNT_LOCKED");
         assertThatThrownBy(() -> service.login(new LoginRequest(EMAIL, "sai")))
                 .hasFieldOrPropertyWithValue("code", "INVALID_CREDENTIALS");
+    }
+
+    @Test
+    void login_unknownEmail_stillComparesWithDummyHash_andCountsFailure() {
+        given(passwordEncoder.encode(any())).willReturn("dummy");
+        service = new AuthService(userRepository, passwordEncoder, tokenService, throttles, auditService);
+        // Dù khớp chuỗi giả cũng không được vào
+        given(passwordEncoder.matches("x", "dummy")).willReturn(true);
+
+        assertThatThrownBy(() -> service.login(new LoginRequest(" KhongCo@Gmail.com ", "x")))
+                .hasFieldOrPropertyWithValue("code", "INVALID_CREDENTIALS");
+        verify(passwordEncoder).matches("x", "dummy");
+        verify(throttles).recordFailure("khongco@gmail.com");
+        verify(throttles, never()).clear(any());
+    }
+
+    @Test
+    void login_whileThrottled_neverChecksPassword() {
+        willThrow(ApiException.tooManyRequests("LOGIN_LOCKED", "Khóa", 60)).given(throttles).requireNotLocked(EMAIL);
+
+        assertThatThrownBy(() -> service.login(new LoginRequest(EMAIL, "dung")))
+                .hasFieldOrPropertyWithValue("code", "LOGIN_LOCKED");
+        verifyNoInteractions(userRepository, auditService);
+        verify(throttles, never()).recordFailure(any());
+    }
+
+    @Test
+    void login_failureThatLocks_returnsLoginLocked() {
+        given(throttles.recordFailure(EMAIL))
+                .willReturn(Optional.of(ApiException.tooManyRequests("LOGIN_LOCKED", "Khóa", 900)));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest(EMAIL, "sai")))
+                .hasFieldOrPropertyWithValue("code", "LOGIN_LOCKED");
+    }
+
+    @Test
+    void login_success_clearsCounter_andLogsOnlyStaffAndAdmin() {
+        given(passwordEncoder.matches("dung", "hash")).willReturn(true);
+        for (Role role : Role.values()) {
+            User user = user(UserStatus.ACTIVE);
+            user.setRole(role);
+            given(userRepository.findByEmail(EMAIL)).willReturn(Optional.of(user));
+            service.login(new LoginRequest(EMAIL, "dung"));
+        }
+
+        verify(throttles, times(3)).clear(EMAIL);
+        verify(auditService, times(2)).logAs(3L, EMAIL, AuditAction.LOGIN_SUCCESS, AuditTarget.ACCOUNT, 3L, EMAIL, null);
     }
 }
