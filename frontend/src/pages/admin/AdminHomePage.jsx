@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import BarChart from "../../components/dashboard/BarChart.jsx";
+import DownloadButton from "../../components/DownloadButton.jsx";
 import JobsPanel from "../../components/dashboard/JobsPanel.jsx";
 import StatCard from "../../components/dashboard/StatCard.jsx";
 import StatusBreakdown from "../../components/dashboard/StatusBreakdown.jsx";
@@ -130,6 +131,9 @@ export default function AdminHomePage() {
               onChange={(e) => e.target.value && updateCustomDate({ to: e.target.value })}
             />
           </label>
+          <DownloadButton className="btn" path={`/admin/reports/export${toQuery({ from, to })}`} filename={`bao-cao-${from}-den-${to}.xlsx`} disabled={dateInvalid}>
+            Xuất Excel
+          </DownloadButton>
         </div>
       </div>
 

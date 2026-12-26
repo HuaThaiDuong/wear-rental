@@ -130,3 +130,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+.download-button { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.download-button .field-error { margin: 0; }

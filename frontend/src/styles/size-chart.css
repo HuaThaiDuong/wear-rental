@@ -1,0 +1,133 @@
+.modal:has(.size-table) { max-width: min(640px, calc(100vw - 32px)); }
+.size-table__scroll { overflow-x: auto; }
+.size-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.size-table th, .size-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
+.size-table thead th { color: var(--muted); font-weight: 600; }
+.size-table p { margin-top: 12px; }
+.size-table .size-chart { margin-top: 16px; }
+
+/* =========================================================
+   Trang /admin/size-charts – quản lý bảng size theo danh mục
+   Mọi selector bắt đầu bằng .dash để không ảnh hưởng trang khách
+   ========================================================= */
+.dash .sc-page { display: grid; gap: 14px; min-width: 0; }
+
+.dash .sc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.dash .sc-toolbar label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.dash .sc-select {
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.dash .sc-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+.dash .sc-table {
+  min-width: 680px;
+}
+.dash .sc-table th[scope="row"] {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink);
+  width: 104px;
+}
+.dash .sc-cell {
+  vertical-align: top;
+  min-width: 112px;
+}
+.dash .sc-cell .inp {
+  width: 100%;
+  min-width: 96px;
+}
+.dash .sc-cell .inp[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.dash .sc-cell .field-error {
+  display: block;
+  margin-top: 4px;
+}
+
+.dash .sc-note {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.dash .sc-note label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.dash .sc-note textarea {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+}
+.dash .sc-note textarea:focus {
+  outline: none;
+  border-color: var(--b500);
+}
+.dash .sc-note__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dash .sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.dash .sc-page .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dash .sc-page .btn.pri:disabled:hover {
+  background: var(--b500);
+  border-color: var(--b500);
+}
+
+.dash .sc-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+}
+.dash .sc-empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+@media (max-width: 600px) {
+  .dash .sc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dash .sc-select {
+    width: 100%;
+    min-width: 0;
+  }
+}

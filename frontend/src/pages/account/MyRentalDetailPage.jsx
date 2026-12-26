@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useCart } from "../../cart/CartContext.jsx";
 import Countdown from "../../components/Countdown.jsx";
+import DownloadButton from "../../components/DownloadButton.jsx";
 import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
 import { formatDate } from "../../utils/dates.js";
@@ -188,7 +189,8 @@ export default function MyRentalDetailPage() {
   const groupedItems = groupOrderItems(order.items);
   const canCancel = Boolean(order.cancellation?.allowed);
   const canReorder = order.status === "EXPIRED" || order.status === "CANCELLED";
-  const showActions = canCancel || canReorder;
+  const hasContract = ["CONFIRMED", "PICKED_UP", "RETURNED", "COMPLETED"].includes(order.status);
+  const showActions = canCancel || canReorder || hasContract;
   const awaitingPickup = isAwaitingPickupPayment(order);
 
   return (
@@ -369,6 +371,11 @@ export default function MyRentalDetailPage() {
         {/* Khối 5: thao tác */}
         {showActions && (
           <div className="rental-actions">
+            {hasContract && (
+              <DownloadButton className="rental-btn" path={`/me/orders/${order.id}/contract`} filename={`hop-dong-${order.code}.pdf`}>
+                Tải hợp đồng
+              </DownloadButton>
+            )}
             {canCancel && (
               <button type="button" className="rental-btn rental-btn--danger" onClick={openCancelModal}>
                 Hủy đơn
