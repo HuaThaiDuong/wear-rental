@@ -14,6 +14,7 @@ import { formatVND } from "../../utils/format.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/products.css";
 import "../../styles/product-detail.css";
+import "../../styles/fitting.css";
 
 const MAX_QUANTITY = 5;
 // shortcut: bảng size là ảnh thứ 14 của vest, nhận theo tên file; thêm trường sizeChart vào API khi nhiều sản phẩm có bảng size
@@ -304,6 +305,15 @@ function RentalForm({ product, path, sizeChart }) {
         </button>
         <button type="button" className="detail-btn detail-btn--primary" disabled={disabled} onClick={() => rent(true)}>Thuê ngay</button>
       </div>
+      {!isStaff && (
+        <Link
+          className="detail-fitting-btn"
+          to={`/fitting?product=${encodeURIComponent(product.slug)}${size ? `&size=${encodeURIComponent(size)}` : ""}`}
+        >
+          <Icon name="i-calendar" size={18} />
+          Đặt lịch thử
+        </Link>
+      )}
     </>
   );
 }
