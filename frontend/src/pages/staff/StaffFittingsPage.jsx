@@ -220,7 +220,7 @@ export default function StaffFittingsPage() {
         </div>
       )}
 
-      {loading && data === null && !error ? (
+      {loading && !error ? (
         <div className="card">
           <div className="card__body">Đang tải...</div>
         </div>
