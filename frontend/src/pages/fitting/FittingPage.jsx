@@ -336,6 +336,9 @@ export default function FittingPage() {
                   : "Tìm thêm sản phẩm..."
               }
               onChange={(e) => setSearchText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
             />
             {items.length < maxItems && (
               <p className="fit-reminder" style={{ marginTop: 6 }}>
