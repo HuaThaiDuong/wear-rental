@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.AuthService;
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.mail.PasswordMailer;
@@ -31,13 +34,15 @@ class UserServiceTest {
     private final TokenVersionService tokenVersions = mock();
     private final TokenService tokenService = mock();
     private final PasswordMailer passwordMailer = mock();
+    private final AuditService audit = mock();
     private final UserService service = new UserService(userRepository, passwordEncoder, tokenVersions,
-            new AuthService(userRepository, passwordEncoder, tokenService, mock(), mock()), passwordMailer);
+            new AuthService(userRepository, passwordEncoder, tokenService, mock(), mock()), passwordMailer, audit);
     private final User user = new User();
 
     @BeforeEach
     void setUp() {
         user.setId(3L);
+        user.setEmail("a@b.vn");
         user.setPasswordHash("old");
         user.setAddress("Hà Nội");
         user.setHeightCm(160);
@@ -68,7 +73,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.changePassword(3L, new ChangePasswordRequest("sai", "matkhaumoi456")))
                 .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST)
                 .hasFieldOrPropertyWithValue("code", "WRONG_PASSWORD");
-        verifyNoInteractions(tokenVersions, passwordMailer);
+        verifyNoInteractions(tokenVersions, passwordMailer, audit);
     }
 
     @Test
@@ -95,6 +100,7 @@ class UserServiceTest {
         assertThat(user.isMustChangePassword()).isFalse();
         assertThat(user.getPasswordHash()).isEqualTo("new");
         verify(passwordMailer).passwordChanged(user);
+        verify(audit).log(AuditAction.PASSWORD_CHANGED, AuditTarget.ACCOUNT, 3L, "a@b.vn", null);
         assertThat(user.getUpdatedAt()).isNotNull();
     }
 }

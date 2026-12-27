@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -35,6 +36,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.account.dto.CreateAccountRequest;
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.ApiException;
 import com.rentwear.security.LoginThrottleService;
 import com.rentwear.security.SecurityConfig;
@@ -65,17 +69,24 @@ class AccountServiceTest {
     private final TokenVersionService tokens = mock();
     private final PasswordEncoder encoder = mock();
     private final LoginThrottleService throttles = mock();
+    private final AuditService audit = mock();
     private final EntityManager em = mock();
-    private final AccountService service = new AccountService(repository, tokens, encoder, throttles, em,
+    private final AccountService service = new AccountService(repository, tokens, encoder, throttles, audit, em,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private User user(long id, Role role, UserStatus status) {
         User u = new User();
         u.setId(id);
+        u.setEmail("user" + id + "@rentwear.test");
         u.setRole(role);
         u.setStatus(status);
         given(repository.findWithLockById(id)).willReturn(Optional.of(u));
         return u;
+    }
+
+    private void assertLogged(AuditAction action, long id, String email, String detail) {
+        verify(audit).log(action, AuditTarget.ACCOUNT, id, email, detail);
+        verifyNoMoreInteractions(audit);
     }
 
     private static void assertCode(Runnable call, String code) {
@@ -86,7 +97,7 @@ class AccountServiceTest {
     void lockOrChangeOwnAccount_isSelfActionForbidden_nothingLocked() {
         assertCode(() -> service.lock(ME, "Nghỉ việc", ME), "SELF_ACTION_FORBIDDEN");
         assertCode(() -> service.changeRole(ME, Role.STAFF, ME), "SELF_ACTION_FORBIDDEN");
-        verifyNoInteractions(repository, tokens);
+        verifyNoInteractions(repository, tokens, audit);
     }
 
     @Test
@@ -98,6 +109,7 @@ class AccountServiceTest {
         assertThat(other.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(other.getRole()).isEqualTo(Role.ADMIN);
         verify(tokens, never()).bump(anyLong());
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -110,6 +122,7 @@ class AccountServiceTest {
         assertThat(d.lockedAt()).isEqualTo(NOW);
         assertThat(other.getUpdatedAt()).isEqualTo(NOW);
         verify(tokens).bump(2L);
+        assertLogged(AuditAction.ACCOUNT_LOCKED, 2, "user2@rentwear.test", "Lý do: Nghỉ việc");
     }
 
     @Test
@@ -133,6 +146,7 @@ class AccountServiceTest {
         service.changeRole(3L, Role.STAFF, ME);
         assertThat(service.lock(5L, "Lý do mới", ME).lockedReason()).isEqualTo("Cũ");
         verify(tokens).bump(anyLong());
+        assertLogged(AuditAction.ACCOUNT_ROLE_CHANGED, 3, "user3@rentwear.test", "Vai trò: CUSTOMER → STAFF");
     }
 
     @Test
@@ -145,6 +159,8 @@ class AccountServiceTest {
         assertThat(d.lockedReason()).isNull();
         assertThat(d.lockedAt()).isNull();
         verifyNoInteractions(tokens);
+        service.unlock(5L); // đang mở sẵn: không thêm dòng nhật ký
+        assertLogged(AuditAction.ACCOUNT_UNLOCKED, 5, "user5@rentwear.test", null);
     }
 
     @Test
@@ -158,6 +174,7 @@ class AccountServiceTest {
         assertThat(u.isMustChangePassword()).isTrue();
         verify(tokens).bump(3L);
         verify(throttles).clear("staff@rentwear.test");
+        assertLogged(AuditAction.ACCOUNT_PASSWORD_ISSUED, 3, "staff@rentwear.test", null);
     }
 
     @Test
@@ -175,6 +192,8 @@ class AccountServiceTest {
         assertThat(own.account().role()).isEqualTo(Role.ADMIN);
         assertThat(own.account().mustChangePassword()).isFalse();
         verify(encoder).encode("Admin@456");
+        verify(audit).log(AuditAction.ACCOUNT_CREATED, AuditTarget.ACCOUNT, null, "new@rentwear.test", "Vai trò: STAFF");
+        verify(audit).log(AuditAction.ACCOUNT_CREATED, AuditTarget.ACCOUNT, null, "a@rentwear.test", "Vai trò: ADMIN");
     }
 
     @Test
