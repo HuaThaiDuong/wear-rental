@@ -9,6 +9,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -22,6 +24,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
@@ -56,10 +61,11 @@ class StaffProductServiceTest {
     private final OccasionRepository occasionRepository = mock();
     private final InventoryItemRepository inventoryItemRepository = mock();
     private final MaintenanceService maintenance = mock();
+    private final AuditService audit = mock();
     private final StaffProductService service = new StaffProductService(
             productRepository, itemRepository, mediaRepository, categoryRepository, occasionRepository,
             new MediaUrls("http://localhost:8080"), inventoryItemRepository, mock(OrderExpiryService.class),
-            maintenance, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            maintenance, audit, new TransactionTemplate(mock(PlatformTransactionManager.class)),
             Clock.fixed(Instant.parse("2026-12-16T03:00:00Z"), TimeConfig.VIETNAM));
 
     private static ProductRequest request(String slug, long price, List<Long> occasionIds) {
@@ -77,6 +83,7 @@ class StaffProductServiceTest {
     private static Occasion occasion(long id) {
         Occasion o = new Occasion();
         o.setId(id);
+        o.setName("Dịp " + id);
         return o;
     }
 
@@ -84,7 +91,10 @@ class StaffProductServiceTest {
         Product p = new Product();
         p.setId(id);
         p.setSlug(slug);
+        p.setName("Áo dài lụa");
         p.setCategory(category());
+        p.setPricePerDay(150_000L);
+        p.setDepositAmount(600_000L);
         p.setStatus(ProductStatus.ACTIVE);
         p.setRentCount(5);
         return p;
@@ -142,6 +152,8 @@ class StaffProductServiceTest {
         assertThat(detail.createdAt()).isNotNull().isEqualTo(detail.updatedAt());
         assertThat(detail.items()).isEmpty();
         assertThat(detail.imageUrls()).containsExactly("https://img.test/a.jpg");
+        verify(audit).log(AuditAction.PRODUCT_CREATED, AuditTarget.PRODUCT, 51L, "Áo dài lụa xanh ngọc",
+                "Giá: 180.000đ; Tiền cọc: 600.000đ");
     }
 
     @Test
@@ -184,6 +196,31 @@ class StaffProductServiceTest {
     }
 
     @Test
+    void update_logsOnlyChangedFields_nothingWhenSame() {
+        categoryAndOccasionsExist();
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "slug-cu")));
+        var req = new ProductRequest("Áo dài lụa", null, null, 3L, 180_000L, 600_000L, "HIDDEN", List.of(2L, 1L),
+                List.of("https://img.test/a.jpg"));
+        service.update(51L, req);
+        verify(audit).log(AuditAction.PRODUCT_UPDATED, AuditTarget.PRODUCT, 51L, "Áo dài lụa",
+                "Giá: 150.000đ → 180.000đ; Trạng thái: ACTIVE → HIDDEN; Dịp: trống → Dịp 1, Dịp 2; Ảnh: 0 → 1");
+
+        service.update(51L, new ProductRequest("Áo dài lụa", null, null, 3L, 180_000L, 600_000L, "HIDDEN",
+                List.of(1L, 2L), null));
+        verifyNoMoreInteractions(audit);
+    }
+
+    @Test
+    void changeStatus_loggedOnce_sameStatusIsNot() {
+        given(productRepository.findById(51L)).willReturn(Optional.of(product(51L, "x")));
+        service.changeStatus(51L, "HIDDEN");
+        service.changeStatus(51L, "HIDDEN");
+        verify(audit).log(AuditAction.PRODUCT_STATUS_CHANGED, AuditTarget.PRODUCT, 51L, "Áo dài lụa",
+                "Trạng thái: ACTIVE → HIDDEN");
+        verifyNoMoreInteractions(audit);
+    }
+
+    @Test
     void unknownOccasion_isNotFound() {
         given(categoryRepository.findById(3L)).willReturn(Optional.of(category()));
         given(productRepository.exists(any(Specification.class))).willReturn(false);
@@ -210,6 +247,8 @@ class StaffProductServiceTest {
         List<ItemDto> items = service.addItems(51L, new CreateItemsRequest("M", " Đen ", 2));
 
         assertThat(items).extracting(ItemDto::code).containsExactly("P051-M-02", "P051-M-04");
+        verify(audit).log(AuditAction.PRODUCT_ITEMS_ADDED, AuditTarget.PRODUCT, 51L, "Áo dài lụa",
+                "Size M, màu Đen: P051-M-02, P051-M-04");
         assertThat(items).allSatisfy(i -> {
             assertThat(i.status()).isEqualTo(ProductItemStatus.AVAILABLE);
             assertThat(i.color()).isEqualTo("Đen");
@@ -225,6 +264,7 @@ class StaffProductServiceTest {
     void itemCurrentlyRented_isItemRented() {
         given(itemRepository.findWithLockById(31L)).willReturn(Optional.of(item(ProductItemStatus.RENTED)));
         assertCode(() -> service.changeItemStatus(51L, 31L, "CLEANING"), "ITEM_RENTED");
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -254,10 +294,15 @@ class StaffProductServiceTest {
         assertThat(item.getStatus()).isEqualTo(ProductItemStatus.AVAILABLE);
         verify(itemRepository, never()).save(any());
         verify(maintenance, never()).syncWithItem(any(), any());
+        verifyNoInteractions(audit);
 
         assertThat(service.changeItemStatus(51L, 31L, "CLEANING").status()).isEqualTo(ProductItemStatus.CLEANING);
         verify(itemRepository).save(item);
         verify(maintenance).syncWithItem(item, null);
+        service.changeItemStatus(51L, 31L, "CLEANING"); // không đổi: không thêm dòng
+        verify(audit).log(AuditAction.PRODUCT_ITEM_STATUS_CHANGED, AuditTarget.ITEM, 31L, "VS-001-DEN-M-01",
+                "Trạng thái: AVAILABLE → CLEANING");
+        verifyNoMoreInteractions(audit);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.rentwear.category.admin;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -9,6 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditChanges;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.category.admin.dto.AdminCategoryDto;
@@ -29,6 +34,7 @@ public class AdminCategoryService {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final MediaUrls mediaUrls;
+    private final AuditService audit;
 
     @Transactional(readOnly = true)
     public List<AdminCategoryDto> list() {
@@ -45,16 +51,23 @@ public class AdminCategoryService {
         c.setSlug(req.slug() == null ? uniqueSlug(Slugs.slugify(req.name())) : freeSlug(req.slug()));
         apply(c, req);
         c.setCreatedAt(Instant.now());
-        return AdminCategoryDto.of(categoryRepository.save(c), 0, mediaUrls);
+        c = categoryRepository.save(c);
+        log(AuditAction.CATEGORY_CREATED, c, null);
+        return AdminCategoryDto.of(c, 0, mediaUrls);
     }
 
     @Transactional
     public AdminCategoryDto update(Long id, CategoryRequest req) {
         Category c = find(id);
+        Map<String, Object> before = describe(c);
         if (req.slug() != null && !req.slug().equals(c.getSlug())) {
             c.setSlug(freeSlug(req.slug())); // khác slug cũ nên danh mục nào khớp cũng là danh mục khác
         }
         apply(c, req);
+        String changes = AuditChanges.between(before, describe(c));
+        if (!changes.isEmpty()) {
+            log(AuditAction.CATEGORY_UPDATED, c, changes);
+        }
         return AdminCategoryDto.of(c, countProducts(id), mediaUrls);
     }
 
@@ -67,6 +80,21 @@ public class AdminCategoryService {
                     "Danh mục còn " + n + " sản phẩm, hãy chuyển sản phẩm sang danh mục khác trước");
         }
         categoryRepository.delete(c);
+        log(AuditAction.CATEGORY_DELETED, c, null);
+    }
+
+    private void log(AuditAction action, Category c, String detail) {
+        audit.log(action, AuditTarget.CATEGORY, c.getId(), c.getName(), detail);
+    }
+
+    private static Map<String, Object> describe(Category c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("Tên", c.getName());
+        m.put("Slug", c.getSlug());
+        m.put("Thứ tự", c.getSortOrder());
+        m.put("Icon", c.getIconUrl());
+        m.put("Mô tả", c.getDescription());
+        return m;
     }
 
     private Category find(Long id) {

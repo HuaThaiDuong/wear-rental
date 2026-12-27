@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +16,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.domain.Specification;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.ApiException;
 import com.rentwear.occasion.Occasion;
 import com.rentwear.occasion.OccasionRepository;
@@ -24,7 +29,8 @@ import com.rentwear.product.ProductRepository;
 class AdminOccasionServiceTest {
     private final OccasionRepository occasionRepository = mock();
     private final ProductRepository productRepository = mock();
-    private final AdminOccasionService service = new AdminOccasionService(occasionRepository, productRepository);
+    private final AuditService audit = mock();
+    private final AdminOccasionService service = new AdminOccasionService(occasionRepository, productRepository, audit);
 
     private static Occasion occasion(long id, String slug) {
         Occasion o = new Occasion();
@@ -63,6 +69,7 @@ class AdminOccasionServiceTest {
 
         assertThat(dto.slug()).isEqualTo("sinh-nhat-2");
         assertThat(dto.sortOrder()).isZero();
+        verify(audit).log(AuditAction.OCCASION_CREATED, AuditTarget.OCCASION, null, "Sinh nhật", null);
     }
 
     @Test
@@ -74,6 +81,8 @@ class AdminOccasionServiceTest {
         given(occasionRepository.existsBySlug("an-hoi")).willReturn(true);
         assertThat(thrown(() -> service.update(1L, new OccasionRequest("Cưới hỏi", "an-hoi", null, 1))).getCode())
                 .isEqualTo("SLUG_EXISTS");
+        verify(audit).log(AuditAction.OCCASION_UPDATED, AuditTarget.OCCASION, 1L, "Cưới hỏi", "Tên: Đám cưới → Cưới hỏi");
+        verifyNoMoreInteractions(audit);
     }
 
     @Test
@@ -86,6 +95,14 @@ class AdminOccasionServiceTest {
         assertThat(e.getCode()).isEqualTo("OCCASION_IN_USE");
         assertThat(e.getMessage()).isEqualTo("Dịp này đang gắn với 31 sản phẩm");
         verify(occasionRepository, never()).delete(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void delete_unusedOccasion_isLogged() {
+        given(occasionRepository.findById(1L)).willReturn(Optional.of(occasion(1, "dam-cuoi")));
+        service.delete(1L);
+        verify(audit).log(AuditAction.OCCASION_DELETED, AuditTarget.OCCASION, 1L, "Đám cưới", null);
     }
 
     @Test
