@@ -60,7 +60,7 @@ public class AuditService {
                 ? clientIp.of(r.getRequest()) : null;
     }
 
-    private static String cut(String s, int max) {
+    static String cut(String s, int max) {
         if (s == null || s.length() <= max) {
             return s;
         }
