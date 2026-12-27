@@ -1,0 +1,27 @@
+/* Trang nhật ký thao tác (/admin/audit-logs) */
+.dash .aud-page { display: grid; gap: 16px; min-width: 0; }
+.dash .aud-page h1 { margin: 0; font-size: 20px; }
+.dash .aud-card { min-width: 0; overflow: hidden; }
+.dash .aud-card .card__body { display: grid; gap: 14px; min-width: 0; }
+
+.dash .aud-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.dash .aud-search { display: flex; flex: 1 1 280px; gap: 8px; min-width: 0; }
+.dash .aud-search .inp { flex: 1; min-width: 0; }
+.dash .aud-field { display: grid; flex: 0 1 160px; gap: 4px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink-2, #667085); }
+.dash .aud-field .inp { width: 100%; min-width: 0; }
+
+.dash .aud-scroll { width: 100%; overflow-x: auto; }
+.dash .aud-table { min-width: 900px; }
+.dash .aud-table td { vertical-align: top; }
+.dash .aud-nowrap { white-space: nowrap; }
+.dash .aud-sub { display: block; font-size: 12px; color: var(--ink-2, #667085); }
+/* Email, IPv6, "cũ → mới" có thể dài và không có dấu cách; min-width để anywhere không bóp cột còn vài chữ */
+.dash .aud-text { min-width: 175px; overflow-wrap: anywhere; }
+.dash .aud-action { min-width: 125px; }
+.dash .aud-detail { min-width: 210px; overflow-wrap: anywhere; }
+.dash .aud-ip { min-width: 115px; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .dash .aud-search { flex-basis: 100%; }
+  .dash .aud-field { flex: 1 1 130px; }
+}
