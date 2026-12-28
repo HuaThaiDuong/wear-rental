@@ -14,6 +14,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.common.ApiException;
@@ -40,6 +43,7 @@ public class PasswordResetService {
     private final PasswordMailer passwordMailer;
     private final LoginThrottleService throttles;
     private final SecurityProperties limits;
+    private final AuditService audit;
 
     @Transactional
     public void forgot(ForgotPasswordRequest request) {
@@ -62,6 +66,8 @@ public class PasswordResetService {
         resetToken.setUsedAt(now);
         tokenVersions.bump(user.getId());
         throttles.clear(user.getEmail());
+        audit.logAs(user.getId(), user.getEmail(), AuditAction.PASSWORD_RESET, AuditTarget.ACCOUNT, user.getId(),
+                user.getEmail(), null);
         passwordMailer.passwordChanged(user);
     }
 

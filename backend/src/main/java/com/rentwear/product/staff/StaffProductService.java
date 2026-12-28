@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -23,6 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditChanges;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.common.ApiException;
@@ -51,6 +56,7 @@ import com.rentwear.product.staff.dto.StaffProductRow;
 import com.rentwear.rental.OrderCodes;
 import com.rentwear.rental.OrderExpiryService;
 import com.rentwear.rental.RentalOrderItem;
+import com.rentwear.rental.event.OrderEventService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -73,6 +79,7 @@ public class StaffProductService {
     private final InventoryItemRepository inventoryItemRepository;
     private final OrderExpiryService expiry;
     private final MaintenanceService maintenance;
+    private final AuditService audit;
     private final TransactionTemplate tx;
     private final Clock clock;
 
@@ -159,6 +166,9 @@ public class StaffProductService {
         p.setCreatedAt(now);
         p.setUpdatedAt(now);
         p = productRepository.save(p);
+        audit.log(AuditAction.PRODUCT_CREATED, AuditTarget.PRODUCT, p.getId(), p.getName(),
+                "Giá: " + OrderEventService.vnd(p.getPricePerDay())
+                        + "; Tiền cọc: " + OrderEventService.vnd(p.getDepositAmount()));
         List<String> stored = saveImages(p, req.imageUrls() == null ? List.of() : req.imageUrls());
         return StaffProductDetail.of(p, stored.stream().map(mediaUrls::toPublic).toList(), List.of());
     }
@@ -167,6 +177,7 @@ public class StaffProductService {
     @Transactional
     public StaffProductDetail update(Long id, ProductRequest req) {
         Product p = findProduct(id);
+        Map<String, Object> before = describe(p);
         if (req.slug() != null && !req.slug().equals(p.getSlug())) {
             String slug = checkSlug(req.slug());
             // Khác slug cũ nên sản phẩm nào khớp cũng là sản phẩm khác
@@ -177,11 +188,17 @@ public class StaffProductService {
         }
         apply(p, req);
         p.setUpdatedAt(now());
+        Map<String, Object> after = describe(p);
         if (req.imageUrls() != null) {
+            before.put("Ảnh", imageUrls(id));
             // Xóa ảnh cũ → flush → thêm mới, để không vướng uq_product_media_primary (contract 8.4)
             productMediaRepository.deleteByProductIdAndType(id, ProductMediaType.IMAGE);
             productMediaRepository.flush();
-            saveImages(p, req.imageUrls());
+            after.put("Ảnh", saveImages(p, req.imageUrls()));
+        }
+        String changes = AuditChanges.between(before, after);
+        if (!changes.isEmpty()) {
+            audit.log(AuditAction.PRODUCT_UPDATED, AuditTarget.PRODUCT, id, p.getName(), changes);
         }
         return detail(p);
     }
@@ -190,7 +207,12 @@ public class StaffProductService {
     @Transactional
     public Map<String, Object> changeStatus(Long id, String status) {
         Product p = findProduct(id);
-        p.setStatus(ProductStatus.valueOf(status));
+        ProductStatus target = ProductStatus.valueOf(status);
+        if (p.getStatus() != target) {
+            audit.log(AuditAction.PRODUCT_STATUS_CHANGED, AuditTarget.PRODUCT, id, p.getName(),
+                    "Trạng thái: " + p.getStatus() + " → " + target);
+        }
+        p.setStatus(target);
         p.setUpdatedAt(now());
         return Map.of("id", p.getId(), "status", p.getStatus());
     }
@@ -217,6 +239,9 @@ public class StaffProductService {
             item.setCreatedAt(now);
             created.add(item);
         }
+        audit.log(AuditAction.PRODUCT_ITEMS_ADDED, AuditTarget.PRODUCT, id, p.getName(),
+                "Size " + size + (req.color() == null ? "" : ", màu " + req.color()) + ": "
+                        + created.stream().map(ProductItem::getCode).collect(Collectors.joining(", ")));
         return productItemRepository.saveAll(created).stream().map(ItemDto::from).toList();
     }
 
@@ -250,6 +275,10 @@ public class StaffProductService {
                             + ", xử lý đơn đó trước hoặc dùng trang Bảo trì để tự đổi đơn");
                 }
             }
+            if (item.getStatus() != target) {
+                audit.log(AuditAction.PRODUCT_ITEM_STATUS_CHANGED, AuditTarget.ITEM, itemId, item.getCode(),
+                        "Trạng thái: " + item.getStatus() + " → " + target);
+            }
             item.setStatus(target);
             productItemRepository.save(item);
             maintenance.syncWithItem(item, currentUserId());
@@ -268,10 +297,29 @@ public class StaffProductService {
         return productRepository.findById(id).orElseThrow(() -> ApiException.notFound("Không tìm thấy sản phẩm"));
     }
 
+    private List<String> imageUrls(Long productId) {
+        return productMediaRepository
+                .findByProductIdAndTypeOrderBySortOrderAscIdAsc(productId, ProductMediaType.IMAGE).stream()
+                .map(ProductMedia::getUrl).toList();
+    }
+
+    /** Các field ghi vào nhật ký sửa; mô tả để cuối vì có thể dài. */
+    private static Map<String, Object> describe(Product p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("Giá", OrderEventService.vnd(p.getPricePerDay()));
+        m.put("Tiền cọc", OrderEventService.vnd(p.getDepositAmount()));
+        m.put("Trạng thái", p.getStatus());
+        m.put("Danh mục", p.getCategory().getName());
+        m.put("Dịp", p.getOccasions().isEmpty() ? null : p.getOccasions().stream()
+                .sorted(Comparator.comparing(Occasion::getId)).map(Occasion::getName).collect(Collectors.joining(", ")));
+        m.put("Tên", p.getName());
+        m.put("Slug", p.getSlug());
+        m.put("Mô tả", p.getDescription());
+        return m;
+    }
+
     private StaffProductDetail detail(Product p) {
-        List<String> images = productMediaRepository
-                .findByProductIdAndTypeOrderBySortOrderAscIdAsc(p.getId(), ProductMediaType.IMAGE).stream()
-                .map(m -> mediaUrls.toPublic(m.getUrl())).toList();
+        List<String> images = imageUrls(p.getId()).stream().map(mediaUrls::toPublic).toList();
         List<ItemDto> items = productItemRepository.findByProductId(p.getId()).stream()
                 .sorted(Comparator.comparing(ProductItem::getSize).thenComparing(ProductItem::getCode))
                 .map(ItemDto::from).toList();

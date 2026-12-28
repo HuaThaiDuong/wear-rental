@@ -24,6 +24,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.dto.ForgotPasswordRequest;
 import com.rentwear.auth.dto.ResetPasswordRequest;
 import com.rentwear.mail.PasswordMailer;
@@ -43,9 +46,10 @@ class PasswordResetServiceTest {
     private final TokenVersionService tokenVersions = mock();
     private final PasswordMailer passwordMailer = mock();
     private final LoginThrottleService throttles = mock();
+    private final AuditService audit = mock();
     private final PasswordResetService service = new PasswordResetService(userRepository, tokenRepository,
             passwordEncoder, tokenVersions, passwordMailer, throttles,
-            new SecurityProperties("", 5, Duration.ofMinutes(15), 3, Map.of()));
+            new SecurityProperties("", 5, Duration.ofMinutes(15), 3, Map.of()), audit);
 
     private static User user(UserStatus status) {
         User user = new User();
@@ -68,7 +72,7 @@ class PasswordResetServiceTest {
 
     private void assertResetRejected() {
         assertThatThrownBy(() -> service.reset(RESET)).hasFieldOrPropertyWithValue("code", "INVALID_RESET_TOKEN");
-        verifyNoInteractions(passwordEncoder, tokenVersions, passwordMailer, throttles);
+        verifyNoInteractions(passwordEncoder, tokenVersions, passwordMailer, throttles, audit);
     }
 
     @Test
@@ -136,6 +140,7 @@ class PasswordResetServiceTest {
         verify(tokenVersions).bump(3L);
         verify(throttles).clear("a@b.vn");
         verify(passwordMailer).passwordChanged(user);
+        verify(audit).logAs(3L, "a@b.vn", AuditAction.PASSWORD_RESET, AuditTarget.ACCOUNT, 3L, "a@b.vn", null);
     }
 
     @Test
