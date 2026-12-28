@@ -7,6 +7,7 @@ import VoucherModal from "../../components/admin/VoucherModal.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatVND } from "../../utils/format.js";
 import { toQuery } from "../../utils/query.js";
+import "../../styles/my-rentals.css";
 import "../../styles/vouchers.css";
 
 const LIMIT = 20;
@@ -369,7 +370,7 @@ export default function AdminVouchersPage() {
           <>
             <button
               type="button"
-              className="btn"
+              className="rental-btn"
               disabled={deleting}
               onClick={() => {
                 if (!deleting) setDeleteTarget(null);
@@ -379,7 +380,7 @@ export default function AdminVouchersPage() {
             </button>
             <button
               type="button"
-              className="btn pri"
+              className="rental-btn rental-btn--danger"
               disabled={deleting}
               onClick={confirmDelete}
             >
