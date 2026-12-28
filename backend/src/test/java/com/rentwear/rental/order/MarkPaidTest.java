@@ -53,6 +53,7 @@ import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.store.Store;
 import com.rentwear.store.StoreRepository;
 import com.rentwear.user.User;
@@ -77,7 +78,7 @@ class MarkPaidTest {
         Clock clock = Clock.fixed(NOW, TimeConfig.VIETNAM);
         CancellationPolicy cancellation = new CancellationPolicy(policies);
         OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                cancellation);
+                cancellation, mock(OrderExtensionRepository.class), policies);
         service = new OrderService(orderRepository, mock(CartItemRepository.class), mock(StoreRepository.class),
                 paymentRepository, availability, new RentalDates(clock, policies), policies,
                 mock(OrderExpiryService.class), cancellation, mapper, mock(CartService.class), vouchers, events,

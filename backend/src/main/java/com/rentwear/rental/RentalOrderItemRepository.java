@@ -32,6 +32,28 @@ public interface RentalOrderItemRepository extends JpaRepository<RentalOrderItem
     List<RentalOrderItem> findUpcomingLines(@Param("itemId") Long itemId, @Param("from") LocalDate from,
             @Param("orderIds") Collection<Long> orderIds, @Param("statuses") Collection<RentalOrderStatus> statuses);
 
+    // Hai câu dưới cho gia hạn (Iter4 9.4): dòng của đơn khác đang giữ bộ chưa trả của orderId trong những ngày thêm.
+
+    /** Id dòng vướng, theo đơn rồi theo dòng. */
+    @Query(value = """
+            SELECT r2.id FROM rental_order_items r1
+            JOIN rental_order_items r2 ON r2.product_item_id = r1.product_item_id AND r2.active
+                 AND r2.order_id <> r1.order_id AND r2.start_date <= :newEnd AND r2.end_date > r1.end_date
+            WHERE r1.order_id = :orderId AND r1.active AND r1.returned_at IS NULL
+            ORDER BY r2.order_id, r2.id""", nativeQuery = true)
+    List<Long> findExtensionBlockingLineIds(@Param("orderId") Long orderId, @Param("newEnd") LocalDate newEnd);
+
+    /** Id đơn vướng, tăng dần, không nạp entity (khóa bằng findWithLockById, xem findUpcomingOrderIds). */
+    @Query(value = """
+            SELECT DISTINCT r2.order_id FROM rental_order_items r1
+            JOIN rental_order_items r2 ON r2.product_item_id = r1.product_item_id AND r2.active
+                 AND r2.order_id <> r1.order_id AND r2.start_date <= :newEnd AND r2.end_date > r1.end_date
+            WHERE r1.order_id = :orderId AND r1.active AND r1.returned_at IS NULL
+            ORDER BY r2.order_id""", nativeQuery = true)
+    List<Long> findExtensionBlockingOrderIds(@Param("orderId") Long orderId, @Param("newEnd") LocalDate newEnd);
+
+    List<RentalOrderItem> findByIdInOrderByOrderIdAscIdAsc(Collection<Long> ids);
+
     /** Lịch giữ kế tiếp của bộ đồ từ ngày from (NextBookingService). */
     Optional<RentalOrderItem> findFirstByProductItemIdAndActiveTrueAndStartDateGreaterThanEqualOrderByStartDateAsc(
             Long itemId, LocalDate from);

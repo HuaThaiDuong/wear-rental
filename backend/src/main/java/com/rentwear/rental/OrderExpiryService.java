@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rentwear.payment.PaymentRepository;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.voucher.VoucherRedemptionRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,8 @@ import lombok.RequiredArgsConstructor;
  * thì job định kỳ không chạy), và chạy thêm mỗi 60 giây.
  * Bean riêng + REQUIRES_NEW: gọi được từ service readOnly, và commit ngay trước khi service gọi đọc lịch.
  * Gọi trước khi khóa đơn: đơn đang bị khóa sẽ bị bỏ qua (xem findIdsByStatusAndHoldExpiresAtBefore).
- * Trả số đơn vừa hết hạn (job EXPIRE_PENDING ghi vào nhật ký).
+ * Yêu cầu gia hạn quá giờ trả tiền cũng sang EXPIRED cùng khoản của nó (Iter4 3.6), đơn giữ nguyên.
+ * Trả số đơn vừa hết hạn (job EXPIRE_PENDING ghi vào nhật ký), không tính yêu cầu gia hạn.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,6 +39,7 @@ public class OrderExpiryService {
     private final PaymentRepository paymentRepository;
     // Dùng thẳng repository: VoucherService gọi expireOverdue() nên gọi ngược lại là vòng phụ thuộc
     private final VoucherRedemptionRepository voucherRedemptionRepository;
+    private final OrderExtensionRepository extensionRepository;
     private final OrderEventService orderEventService;
     private final Clock clock;
 
@@ -44,6 +47,7 @@ public class OrderExpiryService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int expireOverdue() {
         Instant now = Instant.now(clock);
+        expireExtensions(now);
         List<Long> ids = rentalOrderRepository.findIdsByStatusAndHoldExpiresAtBefore(
                 RentalOrderStatus.PENDING_PAYMENT, now);
         if (ids.isEmpty()) {
@@ -56,5 +60,15 @@ public class OrderExpiryService {
         ids.forEach(id -> orderEventService.log(id, OrderEventType.EXPIRED, "Hết giờ giữ đồ mà chưa thanh toán", null));
         log.info("Expired {} unpaid order(s): {}", ids.size(), ids);
         return ids.size();
+    }
+
+    private void expireExtensions(Instant now) {
+        List<Long> ids = extensionRepository.findOverdueIds(now);
+        if (ids.isEmpty()) {
+            return;
+        }
+        extensionRepository.expireByIds(ids);
+        paymentRepository.expirePendingByExtensionIds(ids);
+        log.info("Expired {} unpaid extension(s): {}", ids.size(), ids);
     }
 }

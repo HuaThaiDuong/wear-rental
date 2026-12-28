@@ -34,6 +34,7 @@ import com.rentwear.rental.RentalOrderRepository;
 import com.rentwear.rental.ReturnCondition;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.ExtensionService;
 import com.rentwear.rental.ops.OrderSettlementService.SettleNow;
 import com.rentwear.rental.ops.dto.ReassignReport;
 import com.rentwear.rental.ops.dto.ReturnLineRequest;
@@ -62,6 +63,7 @@ public class ReturnService {
     private final ItemReassignService reassign;
     private final NextBookingService nextBooking;
     private final OrderSettlementService settlement;
+    private final ExtensionService extensions;
     private final RentalDates rentalDates;
     private final OrderEventService events;
     private final AppNotifier notifier;
@@ -82,6 +84,8 @@ public class ReturnService {
             RentalOrder order = orderRepository.findWithLockById(id).orElseThrow(ReturnService::notFound);
             LocalDate today = rentalDates.today();
             ReturnPreviewDto result = calculator.calculate(order, req, today, false);
+            // Tiền gia hạn đang chờ tính cho số bộ trước khi trả
+            extensions.cancelPending(id);
             Map<Long, RentalOrderItem> lines = order.getItems().stream()
                     .collect(toMap(RentalOrderItem::getId, Function.identity()));
             Map<Long, String> notes = req.items().stream().filter(r -> r.note() != null)
