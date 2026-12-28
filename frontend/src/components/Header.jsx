@@ -184,6 +184,16 @@ export default function Header() {
                       <Link
                         className="user-menu__item"
                         role="menuitem"
+                        to="/account/wishlist"
+                        onClick={() => setOpen(false)}
+                      >
+                        Yêu thích
+                      </Link>
+                    )}
+                    {user.role === "CUSTOMER" && (
+                      <Link
+                        className="user-menu__item"
+                        role="menuitem"
                         to="/account/fittings"
                         onClick={() => setOpen(false)}
                       >

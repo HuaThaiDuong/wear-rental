@@ -1,0 +1,3 @@
+.stars { display: inline-flex; gap: 2px; color: #d5d8d2; line-height: 1; }
+.stars .is-on { color: #f0a500; }
+.stars--input button { padding: 4px; border: 0; background: none; font-size: 30px; line-height: 1; color: inherit; cursor: pointer; }

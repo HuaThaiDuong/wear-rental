@@ -6,6 +6,7 @@ import Countdown from "../../components/Countdown.jsx";
 import DownloadButton from "../../components/DownloadButton.jsx";
 import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
+import OrderReviews from "../../components/reviews/OrderReviews.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
 import { RETURN_CONDITION, isAwaitingPickupPayment } from "../../utils/orders.js";
@@ -373,6 +374,8 @@ export default function MyRentalDetailPage() {
 
         {/* Quyết toán cọc: chỉ có sau khi trả bộ cuối cùng */}
         {order.depositRefund != null && <Settlement order={order} />}
+
+        {["RETURNED", "COMPLETED"].includes(order.status) && <OrderReviews orderId={order.id} />}
 
         {/* Khối 5: thao tác */}
         {showActions && (

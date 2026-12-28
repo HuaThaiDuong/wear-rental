@@ -39,6 +39,8 @@ import ResetPasswordPage from "./pages/auth/ResetPasswordPage.jsx";
 import ProfilePage from "./pages/account/ProfilePage.jsx";
 import ChangePasswordPage from "./pages/account/ChangePasswordPage.jsx";
 import MyRentalsPage from "./pages/account/MyRentalsPage.jsx";
+import WishlistPage from "./pages/account/WishlistPage.jsx";
+import AdminReviewsPage from "./pages/admin/AdminReviewsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
 import MyFittingsPage from "./pages/account/MyFittingsPage.jsx";
 import FittingPage from "./pages/fitting/FittingPage.jsx";
@@ -89,6 +91,7 @@ export default function App() {
             <Route path="/account/password" element={<ChangePasswordPage />} />
             <Route element={<RequireRole roles={["CUSTOMER"]} />}>
               <Route path="/account/rentals" element={<MyRentalsPage />} />
+              <Route path="/account/wishlist" element={<WishlistPage />} />
               <Route path="/account/fittings" element={<MyFittingsPage />} />
               <Route path="/fitting" element={<FittingPage />} />
               <Route path="/cart" element={<CartPage />} />
@@ -142,6 +145,7 @@ export default function App() {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="size-charts" element={<SizeChartPage />} />
+              <Route path="reviews" element={<AdminReviewsPage />} />
               <Route path="audit-logs" element={<AuditLogPage />} />
               <Route path="vouchers" element={<AdminVouchersPage />} />
               <Route path="*" element={<NotFoundPage />} />

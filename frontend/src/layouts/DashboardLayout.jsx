@@ -59,6 +59,7 @@ export default function DashboardLayout() {
             { to: "/admin/settings", label: "Cài đặt", icon: "settings" },
             { to: "/admin/catalog", label: "Danh mục & dịp", icon: "list" },
             { to: "/admin/size-charts", label: "Bảng size", icon: "list" },
+            { to: "/admin/reviews", label: "Đánh giá", icon: "list" },
             { to: "/admin/audit-logs", label: "Nhật ký", icon: "list" },
             { to: "/admin/vouchers", label: "Mã giảm giá", icon: "list" },
           ],
@@ -119,6 +120,9 @@ export default function DashboardLayout() {
   } else if (pathname === "/admin/catalog") {
     crumbGroup = "Quản trị";
     crumbTitle = "Danh mục & dịp";
+  } else if (pathname === "/admin/reviews") {
+    crumbGroup = "Quản trị";
+    crumbTitle = "Đánh giá";
   } else if (pathname === "/admin/size-charts") {
     crumbGroup = "Quản trị";
     crumbTitle = "Bảng size";
