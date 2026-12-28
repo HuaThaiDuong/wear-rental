@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client.js";
 import { readDate } from "../../utils/dates.js";
 import Modal from "../Modal.jsx";
+import "../../styles/my-rentals.css";
 
 const CODE_RE = /^[A-Z0-9]{3,20}$/;
 const INT_RE = /^-?\d+$/;
@@ -191,7 +192,7 @@ export default function VoucherModal({ open, voucher, onClose, onSaved }) {
         <>
           <button
             type="button"
-            className="btn"
+            className="rental-btn"
             disabled={submitting}
             onClick={() => {
               if (!submitting) onClose();
@@ -202,7 +203,7 @@ export default function VoucherModal({ open, voucher, onClose, onSaved }) {
           <button
             type="submit"
             form="voucher-modal-form"
-            className="btn pri"
+            className="rental-btn rental-btn--primary"
             disabled={submitting}
           >
             {submitting ? "Đang lưu..." : isEdit ? "Lưu thay đổi" : "Tạo mã"}
