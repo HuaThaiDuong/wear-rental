@@ -27,7 +27,7 @@ export default function ProductReviews({ slug }) {
     <section className="detail-section review-section">
       <h2>Đánh giá</h2>
       {error ? (
-        <div role="alert"><p>{error}</p><button type="button" className="btn" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></div>
+        <div role="alert"><p>{error}</p><button type="button" className="rental-btn" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></div>
       ) : !data ? <p role="status">Đang tải...</p> : !summary?.count ? <p>Chưa có đánh giá</p> : (
         <>
           <div className="review-summary">

@@ -24,7 +24,7 @@ export default function OrderReviews({ orderId }) {
   return (
     <section className="flow-card rental-card review-section">
       <h2>Đánh giá sản phẩm</h2>
-      {error ? <div role="alert"><p>{error}</p><button type="button" className="btn" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></div>
+      {error ? <div role="alert"><p>{error}</p><button type="button" className="rental-btn" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></div>
         : !lines ? <p role="status">Đang tải...</p>
         : !lines.length ? <p>Không có sản phẩm để đánh giá</p>
         : <div className="review-list">
@@ -39,7 +39,7 @@ export default function OrderReviews({ orderId }) {
                   {line.review.content && <p className="review-content">{line.review.content}</p>}
                 </>}
               </div>
-              {line.canReview && !line.review && <button type="button" className="btn" onClick={() => setSelected(line)}>Đánh giá</button>}
+              {line.canReview && !line.review && <button type="button" className="rental-btn" onClick={() => setSelected(line)}>Đánh giá</button>}
             </article>
           ))}
         </div>}

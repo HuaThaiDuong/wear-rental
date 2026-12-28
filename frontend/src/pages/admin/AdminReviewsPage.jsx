@@ -142,7 +142,7 @@ export default function AdminReviewsPage() {
       </div>
       {data && <Pagination page={page} totalPages={data.totalPages} onChange={(next) => update({ page: next })} />}
       <Modal open={Boolean(selected)} title="Ẩn đánh giá" onClose={() => { if (busy === null) setSelected(null); }}
-        footer={<button type="button" className="btn pri" disabled={busy !== null || reason.trim().length < 3 || reason.trim().length > 255}
+        footer={<button type="button" className="rental-btn rental-btn--primary" disabled={busy !== null || reason.trim().length < 3 || reason.trim().length > 255}
           onClick={() => selected && changeVisibility(selected, true)}>Xác nhận ẩn</button>}>
         <div className="review-modal">
           <label htmlFor="review-hide-reason">Lý do ẩn (3–255 ký tự)</label>

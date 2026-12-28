@@ -1,3 +1,4 @@
+import "../../styles/my-rentals.css";
 import { useEffect, useState } from "react";
 import { api } from "../../api/client.js";
 import Modal from "../Modal.jsx";
@@ -36,7 +37,7 @@ export default function ReviewModal({ open, onClose, orderId, productId, product
 
   return (
     <Modal open={open} title={`Đánh giá ${productName}`} onClose={() => { if (!saving) onClose(); }}
-      footer={<button type="button" className="btn pri" disabled={!rating || saving} onClick={submit}>{saving ? "Đang gửi..." : "Gửi"}</button>}>
+      footer={<button type="button" className="rental-btn rental-btn--primary" disabled={!rating || saving} onClick={submit}>{saving ? "Đang gửi..." : "Gửi"}</button>}>
       <div className="review-modal">
         <p>Chọn số sao</p>
         <Stars value={rating} onChange={setRating} />
