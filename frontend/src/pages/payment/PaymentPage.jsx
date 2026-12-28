@@ -240,7 +240,12 @@ function Payment({ orderId }) {
         <aside className="cart-card cart-summary payment-side">
           <div className="payment-info">
             <h2>Thanh toán</h2>
-            <CartMoney items={[{ ...order, totalAmount: payment?.amount ?? order.totalAmount }]} />
+            <CartMoney
+              items={[{ ...order, totalAmount: payment?.amount ?? order.totalAmount }]}
+              voucherCode={order.voucherCode}
+              discountAmount={order.discountAmount}
+              totalAmount={payment?.amount ?? order.totalAmount}
+            />
 
             {expired && (
               <div className="payment-closed" role="status">
