@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +16,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.domain.Specification;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.category.Category;
 import com.rentwear.category.CategoryRepository;
 import com.rentwear.category.admin.dto.CategoryRequest;
@@ -25,8 +30,9 @@ import com.rentwear.product.ProductRepository;
 class AdminCategoryServiceTest {
     private final CategoryRepository categoryRepository = mock();
     private final ProductRepository productRepository = mock();
+    private final AuditService audit = mock();
     private final AdminCategoryService service = new AdminCategoryService(categoryRepository, productRepository,
-            new MediaUrls("http://localhost:8080"));
+            new MediaUrls("http://localhost:8080"), audit);
 
     private static CategoryRequest request(String name, String slug) {
         return new CategoryRequest(name, slug, "Couple · Gia đình", null, null);
@@ -79,6 +85,7 @@ class AdminCategoryServiceTest {
 
         assertThat(dto.slug()).isEqualTo("do-doi-2");
         assertThat(dto.sortOrder()).isZero();
+        verify(audit).log(AuditAction.CATEGORY_CREATED, AuditTarget.CATEGORY, 9L, "Đồ đôi", null);
         assertThat(dto.productCount()).isZero();
     }
 
@@ -111,6 +118,10 @@ class AdminCategoryServiceTest {
         assertThat(dto.name()).isEqualTo("Áo dài truyền thống");
         assertThat(dto.productCount()).isEqualTo(12L);
         verify(categoryRepository, never()).existsBySlug(anyString());
+        service.update(3L, request("Áo dài truyền thống", null)); // không đổi gì nữa: không thêm dòng
+        verify(audit).log(AuditAction.CATEGORY_UPDATED, AuditTarget.CATEGORY, 3L, "Áo dài truyền thống",
+                "Tên: Áo dài → Áo dài truyền thống; Thứ tự: 3 → 0; Mô tả: trống → Couple · Gia đình");
+        verifyNoMoreInteractions(audit);
     }
 
     @Test
@@ -132,6 +143,7 @@ class AdminCategoryServiceTest {
         assertThat(e.getCode()).isEqualTo("CATEGORY_IN_USE");
         assertThat(e.getMessage()).isEqualTo("Danh mục còn 9 sản phẩm, hãy chuyển sản phẩm sang danh mục khác trước");
         verify(categoryRepository, never()).delete(any());
+        verifyNoInteractions(audit);
     }
 
     @Test
@@ -142,6 +154,7 @@ class AdminCategoryServiceTest {
         service.delete(9L);
 
         verify(categoryRepository).delete(c);
+        verify(audit).log(AuditAction.CATEGORY_DELETED, AuditTarget.CATEGORY, 9L, "Áo dài", null);
         assertThat(thrown(() -> service.delete(999L)).getCode()).isEqualTo("NOT_FOUND");
     }
 }

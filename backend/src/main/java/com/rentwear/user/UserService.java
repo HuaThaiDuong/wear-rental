@@ -7,6 +7,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.auth.AuthService;
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.common.ApiException;
@@ -29,6 +32,7 @@ public class UserService {
     private final TokenVersionService tokenVersions;
     private final AuthService authService;
     private final PasswordMailer passwordMailer;
+    private final AuditService audit;
 
     @Transactional(readOnly = true)
     public UserResponse getMe(Long userId) {
@@ -67,6 +71,7 @@ public class UserService {
         user.setMustChangePassword(false);
         user.setUpdatedAt(Instant.now());
         tokenVersions.bump(userId);
+        audit.log(AuditAction.PASSWORD_CHANGED, AuditTarget.ACCOUNT, userId, user.getEmail(), null);
         passwordMailer.passwordChanged(user);
         return authService.toAuthResponse(user);
     }

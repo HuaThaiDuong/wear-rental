@@ -1,6 +1,7 @@
 package com.rentwear.occasion.admin;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -9,6 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditChanges;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.ApiException;
 import com.rentwear.common.Slugs;
 import com.rentwear.occasion.Occasion;
@@ -27,6 +32,7 @@ public class AdminOccasionService {
 
     private final OccasionRepository occasionRepository;
     private final ProductRepository productRepository;
+    private final AuditService audit;
 
     @Transactional(readOnly = true)
     public List<AdminOccasionDto> list() {
@@ -43,16 +49,23 @@ public class AdminOccasionService {
         o.setSlug(req.slug() == null ? uniqueSlug(Slugs.slugify(req.name())) : freeSlug(req.slug()));
         apply(o, req);
         o.setCreatedAt(Instant.now());
-        return AdminOccasionDto.of(occasionRepository.save(o), 0);
+        o = occasionRepository.save(o);
+        log(AuditAction.OCCASION_CREATED, o, null);
+        return AdminOccasionDto.of(o, 0);
     }
 
     @Transactional
     public AdminOccasionDto update(Long id, OccasionRequest req) {
         Occasion o = find(id);
+        Map<String, Object> before = describe(o);
         if (req.slug() != null && !req.slug().equals(o.getSlug())) {
             o.setSlug(freeSlug(req.slug())); // khác slug cũ nên dịp nào khớp cũng là dịp khác
         }
         apply(o, req);
+        String changes = AuditChanges.between(before, describe(o));
+        if (!changes.isEmpty()) {
+            log(AuditAction.OCCASION_UPDATED, o, changes);
+        }
         return AdminOccasionDto.of(o, countProducts(id));
     }
 
@@ -64,6 +77,20 @@ public class AdminOccasionService {
             throw new ApiException(HttpStatus.CONFLICT, "OCCASION_IN_USE", "Dịp này đang gắn với " + n + " sản phẩm");
         }
         occasionRepository.delete(o);
+        log(AuditAction.OCCASION_DELETED, o, null);
+    }
+
+    private void log(AuditAction action, Occasion o, String detail) {
+        audit.log(action, AuditTarget.OCCASION, o.getId(), o.getName(), detail);
+    }
+
+    private static Map<String, Object> describe(Occasion o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("Tên", o.getName());
+        m.put("Slug", o.getSlug());
+        m.put("Thứ tự", o.getSortOrder());
+        m.put("Mô tả", o.getDescription());
+        return m;
     }
 
     private Occasion find(Long id) {

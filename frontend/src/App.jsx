@@ -9,10 +9,12 @@ import StaffHomePage from "./pages/staff/StaffHomePage.jsx";
 import AdminHomePage from "./pages/admin/AdminHomePage.jsx";
 import AdminCatalogPage from "./pages/admin/AdminCatalogPage.jsx";
 import SizeChartPage from "./pages/admin/SizeChartPage.jsx";
+import AuditLogPage from "./pages/admin/AuditLogPage.jsx";
 import AccountListPage from "./pages/admin/AccountListPage.jsx";
 import AccountDetailPage from "./pages/admin/AccountDetailPage.jsx";
 import SettingsPage from "./pages/admin/SettingsPage.jsx";
 import PaymentListPage from "./pages/admin/PaymentListPage.jsx";
+import AdminVouchersPage from "./pages/admin/AdminVouchersPage.jsx";
 import CustomerListPage from "./pages/staff/CustomerListPage.jsx";
 import CustomerDetailPage from "./pages/staff/CustomerDetailPage.jsx";
 import StaffProductListPage from "./pages/staff/StaffProductListPage.jsx";
@@ -144,6 +146,8 @@ export default function App() {
               <Route path="catalog" element={<AdminCatalogPage />} />
               <Route path="size-charts" element={<SizeChartPage />} />
               <Route path="reviews" element={<AdminReviewsPage />} />
+              <Route path="audit-logs" element={<AuditLogPage />} />
+              <Route path="vouchers" element={<AdminVouchersPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

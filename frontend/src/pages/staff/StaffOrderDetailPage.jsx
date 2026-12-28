@@ -422,6 +422,12 @@ export default function StaffOrderDetailPage() {
               <span>Tiền thuê</span>
               <span>{formatVND(detail.rentalFee)}</span>
             </div>
+            {detail.discountAmount > 0 && (
+              <div className="so-money__row so-money__row--discount">
+                <span>Giảm giá ({detail.voucherCode})</span>
+                <span>−{formatVND(detail.discountAmount)}</span>
+              </div>
+            )}
             <div className="so-money__row">
               <span>Tiền cọc</span>
               <span>{formatVND(detail.depositAmount)}</span>

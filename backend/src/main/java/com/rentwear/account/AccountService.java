@@ -17,6 +17,9 @@ import com.rentwear.account.dto.AccountRow;
 import com.rentwear.account.dto.CreateAccountRequest;
 import com.rentwear.account.dto.CreateAccountResponse;
 import com.rentwear.account.dto.TemporaryPasswordResponse;
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.ApiException;
 import com.rentwear.common.PageResponse;
 import com.rentwear.security.LoginThrottleService;
@@ -38,6 +41,7 @@ public class AccountService {
     private final TokenVersionService tokenVersions;
     private final PasswordEncoder passwordEncoder;
     private final LoginThrottleService throttles;
+    private final AuditService audit;
     private final EntityManager em;
     private final Clock clock;
 
@@ -87,6 +91,7 @@ public class AccountService {
             throw emailExists();
         }
         em.refresh(user); // created_at, updated_at do DB điền
+        log(AuditAction.ACCOUNT_CREATED, user, "Vai trò: " + user.getRole());
         return new CreateAccountResponse(detail(user), temporary);
     }
 
@@ -101,6 +106,7 @@ public class AccountService {
         if (isActiveAdmin(user) && admins <= 1) {
             throw lastAdmin();
         }
+        log(AuditAction.ACCOUNT_ROLE_CHANGED, user, "Vai trò: " + user.getRole() + " → " + role);
         user.setRole(role);
         return saveAndRevoke(user);
     }
@@ -119,6 +125,7 @@ public class AccountService {
         user.setStatus(UserStatus.LOCKED);
         user.setLockedReason(reason);
         user.setLockedAt(clock.instant());
+        log(AuditAction.ACCOUNT_LOCKED, user, "Lý do: " + reason);
         return saveAndRevoke(user);
     }
 
@@ -130,6 +137,7 @@ public class AccountService {
             user.setLockedReason(null);
             user.setLockedAt(null);
             user.setUpdatedAt(clock.instant());
+            log(AuditAction.ACCOUNT_UNLOCKED, user, null);
         }
         return detail(user);
     }
@@ -142,12 +150,17 @@ public class AccountService {
         user.setMustChangePassword(true);
         saveAndRevoke(user);
         throttles.clear(user.getEmail());
+        log(AuditAction.ACCOUNT_PASSWORD_ISSUED, user, null);
         return new TemporaryPasswordResponse(temporary);
     }
 
     // Khóa admin trước (trong lockAndCountActiveAdmins) rồi mới tới user: mọi request khóa cùng một thứ tự
     private User lock(Long id) {
         return repository.findWithLockById(id).orElseThrow(AccountService::notFound);
+    }
+
+    private void log(AuditAction action, User user, String detail) {
+        audit.log(action, AuditTarget.ACCOUNT, user.getId(), user.getEmail(), detail);
     }
 
     private AccountDetail saveAndRevoke(User user) {
