@@ -7,11 +7,13 @@ import java.util.List;
 import com.rentwear.rental.CancelledBy;
 import com.rentwear.rental.OrderChannel;
 import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.rental.extension.dto.ExtensionDto;
 import com.rentwear.store.StoreDto;
 
 /**
  * Khách xem đơn của mình (contract 4). items xếp theo productName, size, id. overdue, lateDays tính lúc gọi API;
- * lateFee → extraCharge là số quyết toán đã lưu (contract Iter3 4.1). Không có tên nhân viên, lịch sử đơn, mã tem.
+ * lateFee → extraCharge là số quyết toán đã lưu (contract Iter3 4.1). canExtend chưa xét vướng lịch, extensions cũ trước
+ * (Iter4 4.1). Không có tên nhân viên, lịch sử đơn, mã tem.
  */
 public record OrderDto(
         Long id,
@@ -50,5 +52,7 @@ public record OrderDto(
         Long extraCharge,
         List<OrderItemDto> items,
         boolean canPay,
-        CancellationDto cancellation) {
+        CancellationDto cancellation,
+        boolean canExtend,
+        List<ExtensionDto> extensions) {
 }

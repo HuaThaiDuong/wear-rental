@@ -53,6 +53,7 @@ import com.rentwear.product.ProductSize;
 import com.rentwear.product.ProductStatus;
 import com.rentwear.rental.CancelledBy;
 import com.rentwear.rental.RentalPolicies;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.security.SecurityConfig;
@@ -108,7 +109,7 @@ class FittingServiceTest {
 
     private FittingService at(LocalDateTime now) {
         OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                mock(CancellationPolicy.class));
+                mock(CancellationPolicy.class), mock(OrderExtensionRepository.class), policies);
         return new FittingService(repository, productRepository, storeRepository, userRepository, mapper, policies,
                 notifier, Clock.fixed(now.atZone(TimeConfig.VIETNAM).toInstant(), TimeConfig.VIETNAM));
     }

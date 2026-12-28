@@ -59,6 +59,10 @@ import com.rentwear.rental.event.OrderEvent;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.rental.event.dto.OrderEventDto;
+import com.rentwear.rental.extension.ExtensionStatus;
+import com.rentwear.rental.extension.OrderExtension;
+import com.rentwear.rental.extension.OrderExtensionRepository;
+import com.rentwear.rental.extension.dto.ExtensionDto;
 import com.rentwear.rental.ops.dto.SettlementDto;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
@@ -92,6 +96,8 @@ class StaffOrderServiceTest {
     private final TypedQuery<Payment> paymentQuery = mock();
     @SuppressWarnings("unchecked")
     private final TypedQuery<OrderEvent> eventQuery = mock();
+    private final OrderExtensionRepository extensionRepository = mock();
+    private final RentalPolicies policies = mock();
     private final StaffOrderService service;
     private final Product vest = new Product();
     // payments của đơn: paymentRepository.save thêm vào, truy vấn payments trả ra
@@ -100,10 +106,9 @@ class StaffOrderServiceTest {
 
     StaffOrderServiceTest() {
         Clock clock = Clock.fixed(NOW, TimeConfig.VIETNAM);
-        RentalPolicies policies = mock();
         CancellationPolicy cancellation = new CancellationPolicy(policies);
         OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                cancellation);
+                cancellation, extensionRepository, policies);
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class),
                 mock(StoreRepository.class), paymentRepository, availability, new RentalDates(clock, policies),
                 policies, expiry, cancellation, mapper, mock(CartService.class), mock(VoucherService.class),
@@ -339,6 +344,37 @@ class StaffOrderServiceTest {
 
         unpaidPickup();
         assertThat(service.get(123L).paymentRequiredAtPickup()).isTrue();
+    }
+
+    @Test
+    void detail_canExtend_andExtensions() {
+        LocalDate today = LocalDate.parse("2026-12-16");
+        given(policies.maxRentalDays()).willReturn(14);
+        OrderExtension e = new OrderExtension();
+        e.setId(5L);
+        e.setOldEndDate(today.minusDays(1));
+        e.setNewEndDate(today);
+        e.setFee(600_000L);
+        e.setStatus(ExtensionStatus.APPLIED);
+        e.setExpiresAt(NOW);
+        e.setCreatedAt(NOW);
+        e.setAppliedAt(NOW);
+        given(extensionRepository.findByOrderIdOrderByCreatedAtAscIdAsc(123L)).willReturn(List.of(e));
+
+        orderIs(RentalOrderStatus.PICKED_UP, today.minusDays(2), today);
+        order.setRentalDays(13);
+        StaffOrderDetail d = service.get(123L);
+        assertThat(d.canExtend()).isTrue();
+        assertThat(d.extensions()).containsExactly(new ExtensionDto(5L, today.minusDays(1), today, 1, 600_000L,
+                ExtensionStatus.APPLIED, null, null, NOW, NOW));
+
+        order.setRentalDays(14);
+        assertThat(service.get(123L).canExtend()).isFalse();
+        order.setRentalDays(3);
+        orderIs(RentalOrderStatus.PICKED_UP, today.minusDays(3), today.minusDays(1));
+        assertThat(service.get(123L).canExtend()).isFalse();
+        orderIs(RentalOrderStatus.CONFIRMED, today, today.plusDays(1));
+        assertThat(service.get(123L).canExtend()).isFalse();
     }
 
     @Test

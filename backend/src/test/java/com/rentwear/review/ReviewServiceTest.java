@@ -48,6 +48,8 @@ import com.rentwear.rental.RentalOrder;
 import com.rentwear.rental.RentalOrderItem;
 import com.rentwear.rental.RentalOrderRepository;
 import com.rentwear.rental.RentalOrderStatus;
+import com.rentwear.rental.RentalPolicies;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.rental.order.CancellationPolicy;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.review.ReviewRepository.StarCount;
@@ -82,7 +84,7 @@ class ReviewServiceTest {
     private final AuditService audit = mock();
     private final ReviewService service = new ReviewService(repository, orderRepository, userRepository,
             new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                    mock(CancellationPolicy.class)),
+                    mock(CancellationPolicy.class), mock(OrderExtensionRepository.class), mock(RentalPolicies.class)),
             audit, Clock.fixed(NOW, ZoneOffset.UTC));
     private final RentalOrder order = new RentalOrder();
 

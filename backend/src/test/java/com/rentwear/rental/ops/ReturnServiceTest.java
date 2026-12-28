@@ -49,6 +49,7 @@ import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.ReturnCondition;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.ExtensionService;
 import com.rentwear.rental.ops.dto.ReassignReport;
 import com.rentwear.rental.ops.dto.ReturnLineRequest;
 import com.rentwear.rental.ops.dto.ReturnPreviewDto;
@@ -77,6 +78,7 @@ class ReturnServiceTest {
     private final NextBookingService nextBooking = mock();
     private final OrderEventService events = mock();
     private final AppNotifier notifier = mock();
+    private final ExtensionService extensions = mock();
     private final RentalPolicies policies = mock();
     private final User staff = new User();
     private final RentalOrder order = new RentalOrder();
@@ -90,6 +92,7 @@ class ReturnServiceTest {
                 new ReturnCalculator(new ReturnFees(policies)), new ItemLocks(itemRepository, mock(EntityManager.class)),
                 reassign, nextBooking,
                 new OrderSettlementService(orderRepository, paymentRepository, userRepository, events, clock),
+                extensions,
                 new RentalDates(clock, policies), events, notifier, mock(OrderExpiryService.class),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), clock);
     }
@@ -217,6 +220,19 @@ class ReturnServiceTest {
         assertThat(tickets.get(1).getType()).isEqualTo(MaintenanceType.REPAIR);
         assertThat(tickets.get(1).getNote()).isEqualTo("Rách lót tay trái");
         assertThatThrownBy(() -> giveBack(item(501, "GOOD"))).hasFieldOrPropertyWithValue("code", "INVALID_ORDER_STATUS");
+    }
+
+    @Test
+    void anyReturn_cancelsPendingExtension_afterLock_previewDoesNot() {
+        service.preview(123L, request(item(501, "GOOD")));
+        verify(extensions, never()).cancelPending(any());
+
+        giveBack(item(501, "GOOD"));
+
+        InOrder order = inOrder(orderRepository, extensions, lineRepository);
+        order.verify(orderRepository).findWithLockById(123L);
+        order.verify(extensions).cancelPending(123L);
+        order.verify(lineRepository).flush();
     }
 
     @Test

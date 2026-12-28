@@ -11,6 +11,7 @@ import com.rentwear.rental.OrderChannel;
 import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.ReturnCondition;
 import com.rentwear.rental.event.dto.OrderEventDto;
+import com.rentwear.rental.extension.dto.ExtensionDto;
 import com.rentwear.rental.ops.dto.SettlementDto;
 import com.rentwear.store.StoreDto;
 
@@ -18,6 +19,7 @@ import com.rentwear.store.StoreDto;
  * Chi tiết đơn cho nhân viên (contract 9.2): các field của OrderDto trừ cancellation, canPay;
  * thêm userId, customerEmail, bộ đồ thật của từng dòng, payments (xếp theo createdAt), canConfirmPayment, canCancel.
  * Iter3 (4.2): người tạo/giao, canPickup, canReturn, events (cũ trước), settlement (null khi chưa quyết toán).
+ * Iter4 (4.1): canExtend (chưa xét vướng lịch), extensions (cũ trước).
  */
 public record StaffOrderDetail(
         Long id,
@@ -66,7 +68,9 @@ public record StaffOrderDetail(
         boolean paymentRequiredAtPickup,
         boolean canReturn,
         List<OrderEventDto> events,
-        SettlementDto settlement) {
+        SettlementDto settlement,
+        boolean canExtend,
+        List<ExtensionDto> extensions) {
 
     /** OrderItemDto + bộ đồ thật đang giữ (itemId, itemCode, itemStatus), active; itemReady = bộ đang AVAILABLE. */
     public record Item(

@@ -63,6 +63,7 @@ import com.rentwear.rental.cart.CartService;
 import com.rentwear.rental.event.OrderEvent;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.rental.ops.dto.WalkInRequest;
 import com.rentwear.rental.ops.dto.WalkInRequest.Customer;
 import com.rentwear.rental.ops.dto.WalkInRequest.Line;
@@ -122,7 +123,7 @@ class WalkInServiceTest {
         RentalDates dates = new RentalDates(clock, policies);
         CancellationPolicy cancellation = new CancellationPolicy(policies);
         OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                cancellation);
+                cancellation, mock(OrderExtensionRepository.class), policies);
         TransactionTemplate tx = new TransactionTemplate(mock(PlatformTransactionManager.class));
         OrderService orderService = new OrderService(orderRepository, mock(CartItemRepository.class), storeRepository,
                 paymentRepository, availability, dates, policies, expiry, cancellation, mapper,

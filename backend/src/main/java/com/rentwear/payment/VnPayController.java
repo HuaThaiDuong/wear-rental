@@ -35,11 +35,21 @@ public class VnPayController {
         return new VnPayIpnResponse(r.code(), r.message());
     }
 
-    /** Có đơn → trang kết quả (frontend gọi 8.2 để xem trạng thái); sai chữ ký/không thấy payment → đơn của tôi. */
+    /**
+     * Có đơn → trang kết quả (frontend gọi 8.2 để xem trạng thái); khoản gia hạn → trang chi tiết đơn (Iter4 5.6); sai chữ
+     * ký/không thấy payment → đơn của tôi.
+     */
     @GetMapping("/return")
     public ResponseEntity<Void> returnUrl(@RequestParam Map<String, String> params) {
-        Long orderId = paymentService.handleVnPay(params).orderId();
-        String path = orderId == null ? "/account/rentals" : "/payment/" + orderId + "/result";
+        VnPayResult r = paymentService.handleVnPay(params);
+        String path;
+        if (r.orderId() == null) {
+            path = "/account/rentals";
+        } else if (r.extensionId() != null) {
+            path = "/account/rentals/" + r.orderId() + "?extension=" + r.extensionId();
+        } else {
+            path = "/payment/" + r.orderId() + "/result";
+        }
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(frontendUrl + path)).build();
     }
 }

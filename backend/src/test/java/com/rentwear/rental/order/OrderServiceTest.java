@@ -59,6 +59,7 @@ import com.rentwear.rental.cart.CartItemRepository;
 import com.rentwear.rental.cart.CartService;
 import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
+import com.rentwear.rental.extension.OrderExtensionRepository;
 import com.rentwear.rental.order.dto.CheckoutRequest;
 import com.rentwear.rental.order.dto.OrderDto;
 import com.rentwear.store.Store;
@@ -80,6 +81,7 @@ class OrderServiceTest {
     private final AvailabilityService availability = mock();
     private final OrderExpiryService expiry = mock();
     private final RentalPolicies policies = mock();
+    private final OrderExtensionRepository extensionRepository = mock();
     private final OrderEventService events = mock();
     private final AppNotifier notifier = mock();
     private final VoucherService vouchers = mock();
@@ -90,7 +92,7 @@ class OrderServiceTest {
         Clock clock = Clock.fixed(NOW, TimeConfig.VIETNAM);
         CancellationPolicy cancellation = new CancellationPolicy(policies);
         OrderMapper mapper = new OrderMapper(mock(ProductMediaRepository.class), new MediaUrls("http://localhost:8080"),
-                cancellation);
+                cancellation, extensionRepository, policies);
         service = new OrderService(orderRepository, cartItemRepository, storeRepository, paymentRepository,
                 availability, new RentalDates(clock, policies), policies, expiry, cancellation, mapper,
                 mock(CartService.class), vouchers, events, notifier, clock);

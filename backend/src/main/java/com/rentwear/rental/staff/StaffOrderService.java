@@ -221,7 +221,8 @@ public class StaffOrderService {
                 st == RentalOrderStatus.PENDING_PAYMENT || st == RentalOrderStatus.CONFIRMED,
                 st == RentalOrderStatus.CONFIRMED && !today.isBefore(o.getStartDate()) && !today.isAfter(o.getEndDate()),
                 o.isAwaitingPickupPayment(), st == RentalOrderStatus.PICKED_UP,
-                events(o.getId()).stream().map(OrderEventDto::from).toList(), SettlementDto.from(o));
+                events(o.getId()).stream().map(OrderEventDto::from).toList(), SettlementDto.from(o),
+                mapper.canExtend(o, today), mapper.extensions(o.getId()));
     }
 
     private static String name(User u) {
