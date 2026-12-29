@@ -9,6 +9,8 @@ import PaymentFields, { EMPTY_PAYMENT, paymentBody } from "../../components/staf
 import PickupModal from "../../components/staff/PickupModal.jsx";
 import ReturnModal from "../../components/staff/ReturnModal.jsx";
 import SwapModal from "../../components/staff/SwapModal.jsx";
+import ExtendModal from "../../components/rental/ExtendModal.jsx";
+import ExtensionHistory from "../../components/rental/ExtensionHistory.jsx";
 import { ITEM_STATUS } from "../../utils/catalog.js";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
@@ -60,6 +62,7 @@ export default function StaffOrderDetailPage() {
   const [cancelReasonError, setCancelReasonError] = useState("");
   const [cancelError, setCancelError] = useState("");
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
 
   const loadDetail = useCallback(async () => {
     seq.current++;
@@ -251,7 +254,7 @@ export default function StaffOrderDetailPage() {
           </p>
         </div>
 
-        {(detail.canPickup || detail.canReturn || detail.canConfirmPayment || detail.canCancel || hasContract) && (
+        {(detail.canPickup || detail.canReturn || detail.canConfirmPayment || detail.canCancel || hasContract || detail.canExtend) && (
           <div className="so-head__actions">
             {detail.canPickup && (
               <button type="button" className="btn pri" onClick={() => openModal({ type: "pickup" })}>
@@ -261,6 +264,11 @@ export default function StaffOrderDetailPage() {
             {detail.canReturn && (
               <button type="button" className="btn pri" onClick={() => openModal({ type: "return" })}>
                 Nhận trả đồ
+              </button>
+            )}
+            {detail.canExtend && (
+              <button type="button" className="btn" onClick={() => setExtendOpen(true)}>
+                Gia hạn
               </button>
             )}
             {detail.canConfirmPayment && (
@@ -504,6 +512,8 @@ export default function StaffOrderDetailPage() {
         </div>
       </section>
 
+      <ExtensionHistory extensions={detail.extensions} variant="staff" />
+
       <section className="card">
         <div className="cardh">
           <h2>Lịch sử đơn</h2>
@@ -658,6 +668,17 @@ export default function StaffOrderDetailPage() {
           </div>
         )}
       </Modal>
+
+      <ExtendModal
+        open={extendOpen}
+        orderId={detail.id}
+        mode="staff"
+        onClose={() => setExtendOpen(false)}
+        onDone={(updated) => {
+          applyDetail(updated, `Đã gia hạn tới ${formatDate(updated.endDate)}`);
+          setExtendOpen(false);
+        }}
+      />
     </div>
   );
 }
