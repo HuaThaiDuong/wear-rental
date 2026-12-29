@@ -94,6 +94,17 @@ export default function MyRentalDetailPage() {
     loadOrder();
   }, [loadOrder]);
 
+  // Bấm Back từ trang VNPay: trình duyệt khôi phục nguyên trang cũ, hộp gia hạn vẫn đang ở trạng thái chuyển thanh toán
+  useEffect(() => {
+    const onPageShow = (event) => {
+      if (!event.persisted) return;
+      setExtendOpen(false);
+      loadOrder();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, [loadOrder]);
+
   const openCancelModal = () => {
     setCancelReason("");
     setCancelReasonError("");
