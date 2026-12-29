@@ -1,0 +1,214 @@
+/* Gia hạn thuê (ExtendModal, ExtensionHistory, banner ?extension=).
+   Modal portal nằm ngoài .dash nên không dùng selector ".dash ..." */
+
+.ext-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+.ext-fieldset + .form-alert {
+  margin-top: 12px;
+}
+
+.ext-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.ext-picker__label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--green-900);
+  overflow-wrap: anywhere;
+}
+
+.ext-step-btn {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ext-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #c3dec0;
+  background: var(--green-50);
+  color: var(--green-900);
+}
+
+.ext-summary__fee {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.ext-summary__limit {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.ext-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.ext-textarea[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.ext-pending-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #ead48b;
+  background: #fdf6dc;
+  color: #5f4700;
+  font-size: 13px;
+}
+
+.ext-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ext-history__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.ext-history__item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ext-history__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ext-history__dates {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ext-history__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ext-history__fee {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ext-history__meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ext-history__fail {
+  margin: 0;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.ext-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ext-banner__body {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ext-banner__body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ext-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ext-banner--applied {
+  background: var(--green-50);
+  border: 1px solid #c3dec0;
+  color: var(--green-900);
+}
+
+.ext-banner--pending {
+  background: #fdf6dc;
+  border: 1px solid #ead48b;
+  color: #5f4700;
+}
+
+.ext-banner--neutral {
+  background: #f2f3f0;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.ext-banner--failed {
+  background: #fdf2f2;
+  border: 1px solid #e6b8b6;
+  color: #7f1d1d;
+}
+
+@media (max-width: 600px) {
+  .ext-banner__actions {
+    width: 100%;
+  }
+
+  .ext-banner__actions .rental-btn {
+    flex: 1 1 auto;
+  }
+}
