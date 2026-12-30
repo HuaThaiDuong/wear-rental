@@ -38,7 +38,7 @@ import com.rentwear.product.ProductStatus;
 import com.rentwear.security.SecurityConfig;
 import com.rentwear.security.TokenVersionService;
 
-// Thêm trùng, bấm đúp, thứ tự và sản phẩm ẩn chạy trên Postgres ở state/h10/skills/check.sh
+// Thêm trùng, bấm đúp, thứ tự và sản phẩm ẩn chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = WishlistController.class,
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

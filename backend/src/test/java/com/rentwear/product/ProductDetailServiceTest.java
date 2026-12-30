@@ -140,7 +140,7 @@ class ProductDetailServiceTest {
         assertThat(detail.variants()).isEmpty();
     }
 
-    // HIDDEN bị loại trong câu truy vấn, kiểm bằng check.sh trên DB thật
+    // HIDDEN bị loại trong câu truy vấn, test này không kiểm
     @Test
     void productNotFound_is404_everywhere() {
         given(productRepository.findOne(any(Specification.class))).willReturn(Optional.empty());

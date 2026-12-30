@@ -44,7 +44,7 @@ import com.rentwear.user.Role;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
-// Câu SQL thống kê (CustomerStatsQuery) chạy trên Postgres thật ở state/h7/skills/check.sh
+// Câu SQL thống kê (CustomerStatsQuery) chạy trên Postgres thật ở ListQueriesIntegrationTest
 @WebMvcTest(value = CustomerController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class CustomerServiceTest {

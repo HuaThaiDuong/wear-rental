@@ -64,7 +64,7 @@ import com.rentwear.store.StoreStatus;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
-// Giành chỗ cuối, truy vấn, thứ tự danh sách chạy trên Postgres ở state/h11/skills/check.sh
+// Giành chỗ cuối, truy vấn, thứ tự danh sách chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = {FittingController.class, StaffFittingController.class},
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

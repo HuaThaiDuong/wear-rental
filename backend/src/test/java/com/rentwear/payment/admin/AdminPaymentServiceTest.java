@@ -60,7 +60,7 @@ import com.rentwear.user.UserRepository;
 
 import jakarta.persistence.EntityManager;
 
-// Bộ lọc và summary chạy bằng SQL, đơn chuyển COMPLETED thật: kiểm ở state/h7/skills/check.sh
+// Bộ lọc và summary chạy bằng SQL, test này không kiểm. Đơn chuyển COMPLETED thật: RentalLifecycleIntegrationTest
 @WebMvcTest(value = AdminPaymentController.class,
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

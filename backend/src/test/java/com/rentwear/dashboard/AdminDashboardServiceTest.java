@@ -54,8 +54,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.Tuple;
 
-// SQL của DashboardQueries so với số tính tay trên Postgres ở state/h9/skills/check.sh, đơn có giảm giá ở
-// state/d13/skills/check.sh
+// SQL của DashboardQueries so với số tính tay trên Postgres, cả đơn có giảm giá:
+// ReportQueriesIntegrationTest
 @WebMvcTest(value = {AdminDashboardController.class, StaffDashboardController.class},
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

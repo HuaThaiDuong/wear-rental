@@ -48,7 +48,8 @@ import com.rentwear.user.Role;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
-// Câu SQL (chưa đọc theo phía, danh sách, tìm kiếm) và hai tab gửi tin đầu cùng lúc: chạy trên Postgres ở state/d18/skills/check.sh
+// Chạy trên Postgres: chưa đọc theo phía, hai tab gửi tin đầu cùng lúc ở ChatIntegrationTest; danh sách, tìm kiếm ở
+// ListQueriesIntegrationTest
 class ChatServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-30T08:00:00Z");
     private static final Long ME = 1L;

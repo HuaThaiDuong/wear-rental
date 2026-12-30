@@ -49,7 +49,7 @@ import com.rentwear.user.UserStatus;
 
 import jakarta.persistence.EntityManager;
 
-// Lọc q/role/status và khóa dòng chạy bằng SQL của Postgres: kiểm ở state/h6/skills/check.sh
+// Lọc q/role/status và khóa dòng chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = AccountController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)
 class AccountServiceTest {

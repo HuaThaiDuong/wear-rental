@@ -19,7 +19,7 @@ import com.rentwear.rental.RentalOrderItem;
 import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.timeline.dto.TimelineSegment;
 
-// Truy vấn, phân trang và quyền: state/h8/skills/check.sh
+// Truy vấn và phân trang chạy trên Postgres ở ListQueriesIntegrationTest
 class TimelineServiceTest {
     private static final LocalDate TODAY = LocalDate.parse("2026-12-22");
     private static final LocalDate TO = TODAY.plusDays(13);

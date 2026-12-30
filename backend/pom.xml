@@ -99,6 +99,22 @@
 			<version>0.20.3</version>
 			<scope>test</scope>
 		</dependency>
+		<!-- Integration test với PostgreSQL thật trong Docker (phiên bản do Spring Boot quản lý) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -126,6 +142,88 @@
 						</exclude>
 					</excludes>
 				</configuration>
+			</plugin>
+			<!-- Độ phủ test: ./mvnw verify ra target/site/jacoco. Bản từ 0.8.11 mới đọc được class Java 21 -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<configuration>
+					<excludes>
+						<!-- Class cấu hình và dto. Vẫn tính: SecurityConfig (luật phân quyền), ProductCardDto,
+						     MailProperties, VnPayProperties (có logic) -->
+						<exclude>com/rentwear/RentWearApplication.class</exclude>
+						<exclude>com/rentwear/config/**</exclude>
+						<exclude>com/rentwear/security/SecurityProperties*.class</exclude>
+						<exclude>com/rentwear/**/dto/**</exclude>
+						<exclude>com/rentwear/category/CategoryDto.class</exclude>
+						<exclude>com/rentwear/occasion/OccasionDto.class</exclude>
+						<exclude>com/rentwear/policy/PolicyDto.class</exclude>
+						<exclude>com/rentwear/store/StoreDto.class</exclude>
+						<!-- Entity chỉ có field và getter/setter. RentalOrder, PasswordResetToken có logic nên vẫn tính -->
+						<exclude>com/rentwear/audit/AuditLog.class</exclude>
+						<exclude>com/rentwear/category/Category.class</exclude>
+						<exclude>com/rentwear/fitting/FittingAppointment.class</exclude>
+						<exclude>com/rentwear/fitting/FittingItem.class</exclude>
+						<exclude>com/rentwear/job/JobRun.class</exclude>
+						<exclude>com/rentwear/mail/EmailOutbox.class</exclude>
+						<exclude>com/rentwear/maintenance/MaintenanceTicket.class</exclude>
+						<exclude>com/rentwear/messaging/model/ChatConversation.class</exclude>
+						<exclude>com/rentwear/messaging/model/ChatMessage.class</exclude>
+						<exclude>com/rentwear/notification/Notification.class</exclude>
+						<exclude>com/rentwear/occasion/Occasion.class</exclude>
+						<exclude>com/rentwear/payment/Payment.class</exclude>
+						<exclude>com/rentwear/policy/PolicyChange.class</exclude>
+						<exclude>com/rentwear/policy/RentalPolicy.class</exclude>
+						<exclude>com/rentwear/product/Product.class</exclude>
+						<exclude>com/rentwear/product/ProductItem.class</exclude>
+						<exclude>com/rentwear/product/ProductMedia.class</exclude>
+						<exclude>com/rentwear/rental/RentalOrderItem.class</exclude>
+						<exclude>com/rentwear/rental/cart/CartItem.class</exclude>
+						<exclude>com/rentwear/rental/event/OrderEvent.class</exclude>
+						<exclude>com/rentwear/rental/extension/OrderExtension.class</exclude>
+						<exclude>com/rentwear/review/Review.class</exclude>
+						<exclude>com/rentwear/security/LoginThrottle.class</exclude>
+						<exclude>com/rentwear/sizechart/SizeChartRow.class</exclude>
+						<exclude>com/rentwear/store/Store.class</exclude>
+						<exclude>com/rentwear/user/User.class</exclude>
+						<exclude>com/rentwear/voucher/Voucher.class</exclude>
+						<exclude>com/rentwear/voucher/VoucherRedemption.class</exclude>
+						<exclude>com/rentwear/wishlist/WishlistItem.class</exclude>
+					</excludes>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>coverage</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>report</goal>
+							<goal>check</goal>
+						</goals>
+						<configuration>
+							<!-- Số đo ngày 30/12/2026 (line 89,91%, branch 85,04%) trừ 2 điểm, làm tròn xuống -->
+							<rules>
+								<rule>
+									<limits>
+										<limit>
+											<counter>LINE</counter>
+											<minimum>0.87</minimum>
+										</limit>
+										<limit>
+											<counter>BRANCH</counter>
+											<minimum>0.83</minimum>
+										</limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

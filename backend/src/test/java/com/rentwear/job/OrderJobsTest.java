@@ -42,7 +42,7 @@ import com.rentwear.rental.event.OrderEventService;
 import com.rentwear.rental.event.OrderEventType;
 import com.rentwear.rental.order.OrderService;
 
-/** Câu SQL chọn đơn kiểm bằng check.sh trên Postgres; ở đây các câu đó trả mọi đơn, để thấy job tự xét lại điều kiện. */
+/** Câu SQL chọn đơn chỉ chạy được trên Postgres; ở đây các câu đó trả mọi đơn, để thấy job tự xét lại điều kiện. */
 class OrderJobsTest {
     private static final Instant NOW = Instant.parse("2026-12-24T03:00:00Z");
     private static final LocalDate TODAY = LocalDate.parse("2026-12-24");
