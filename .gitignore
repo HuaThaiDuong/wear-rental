@@ -15,6 +15,7 @@ HELP.md
 
 # ===== IDE =====
 # IntelliJ IDEA
+.idea/
 *.iws
 *.ipr
 out/
