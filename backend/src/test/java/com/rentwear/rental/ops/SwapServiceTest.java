@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -173,6 +174,13 @@ class SwapServiceTest {
     void swap_overlapConstraint_409_noMoreSql() {
         given(lineRepository.saveAndFlush(line)).willThrow(
                 new DataIntegrityViolationException("violates exclusion constraint \"ex_rental_item_no_overlap\""));
+
+        assertUnavailable(14L);
+    }
+
+    @Test
+    void swap_deadlock_409_noMoreSql() {
+        given(lineRepository.saveAndFlush(line)).willThrow(new CannotAcquireLockException("deadlock detected"));
 
         assertUnavailable(14L);
     }

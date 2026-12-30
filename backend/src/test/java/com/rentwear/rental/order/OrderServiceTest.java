@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
@@ -204,6 +205,20 @@ class OrderServiceTest {
                         + "\"ex_rental_item_no_overlap\"")));
 
         assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("code", "ITEMS_UNAVAILABLE")
+                .hasMessage("Đồ vừa có người khác đặt, vui lòng chọn lại");
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    void checkout_deadlockOnFlush_itemsUnavailable_cartKept() {
+        cartHas(line(7L, START, END, 1));
+        given(availability.pickFreeItems(4L, ProductSize.M, "Đen", START, END, 1)).willReturn(items(13));
+        given(storeRepository.findAllByStatusOrderBySortOrderAsc(StoreStatus.ACTIVE)).willReturn(List.of(new Store()));
+        given(orderRepository.saveAndFlush(any())).willThrow(new CannotAcquireLockException("deadlock detected"));
+
+        assertThatThrownBy(() -> service.checkout(USER, "a@test", request(7L)))
+                .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT)
                 .hasFieldOrPropertyWithValue("code", "ITEMS_UNAVAILABLE")
                 .hasMessage("Đồ vừa có người khác đặt, vui lòng chọn lại");
         verify(cartItemRepository, never()).deleteAll(any());
