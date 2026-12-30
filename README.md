@@ -77,9 +77,12 @@ VNPay, file upload and email need [optional keys](backend/README.md#optional-key
 ```bash
 cd backend
 ./mvnw test          # Windows: mvnw.cmd test
+./mvnw verify        # tests + coverage report in target/site/jacoco/index.html, needs Docker
 ```
 
-The tests do not need a database. The frontend has no automated tests.
+The integration tests start their own PostgreSQL 17 in Docker (Testcontainers) and never touch the development
+database. Without Docker, `test` skips them, and `verify` fails because coverage drops below the minimum.
+The frontend has no automated tests.
 
 ## Documentation
 
