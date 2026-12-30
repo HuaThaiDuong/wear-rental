@@ -35,6 +35,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
@@ -136,6 +138,25 @@ public class SecurityConfig {
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden));
         return http.build();
+    }
+
+    /**
+     * Luật mặc định của Spring, thêm: tham số không được có ký tự 0 (%00). PostgreSQL không nhận ký tự này và có khi ngắt
+     * luôn kết nối. Body JSON chặn ở NullCharacterRejectingDeserializer.
+     */
+    @Bean
+    StrictHttpFirewall httpFirewall() {
+        StrictHttpFirewall firewall = new StrictHttpFirewall();
+        // null: tham số không có dấu "="
+        firewall.setAllowedParameterValues(value -> value == null || value.indexOf('\0') < 0);
+        return firewall;
+    }
+
+    // Bị từ chối ngay ở tầng filter (vd %00 trong đường dẫn). Trong controller thì GlobalExceptionHandler lo
+    @Bean
+    RequestRejectedHandler requestRejectedHandler() {
+        return (request, response, ex) -> writeError(response, HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+                "Dữ liệu gửi lên không hợp lệ");
     }
 
     @Bean
