@@ -43,7 +43,7 @@ import com.rentwear.store.StoreRepository;
 import com.rentwear.user.User;
 import com.sun.net.httpserver.HttpServer;
 
-/** Gửi thật qua HTTP tới một server giả thay Brevo. Câu SQL của hàng đợi kiểm bằng check.sh trên Postgres. */
+/** Gửi thật qua HTTP tới một server giả thay Brevo. Câu SQL của hàng đợi chỉ chạy được trên Postgres, không kiểm ở đây. */
 @ExtendWith(OutputCaptureExtension.class)
 class EmailServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-24T03:00:00Z");

@@ -29,7 +29,7 @@ import jakarta.persistence.Query;
 
 /**
  * Nhận hôm nay chỉ lấy bộ đang có ở cửa hàng. DB giả: một bộ không có lịch giữ, trả ra nếu trạng thái của nó nằm trong
- * :statuses. SQL thật (cả calendar) kiểm bằng state/d8/skills/check.sh trên DB dev.
+ * :statuses. SQL thật chạy trên Postgres: chọn bộ ở DoubleBookingIntegrationTest, calendar ở ListQueriesIntegrationTest.
  */
 class AvailabilityServiceTest {
     private static final LocalDate TODAY = LocalDate.parse("2026-12-16");

@@ -5,7 +5,7 @@ on:
     branches: [main]
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: backend
@@ -24,7 +24,33 @@ jobs:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
       - run: chmod +x mvnw          # mvnw trên repo chưa có quyền chạy (mode 644)
-      - run: ./mvnw -B -q test
+      - run: ./mvnw -B verify
+      # Runner luôn có Docker: integration test bị bỏ qua nghĩa là nó không hề chạy, không được coi là xanh.
+      - name: Integration test không được bỏ qua
+        if: ${{ !cancelled() }}
+        run: |
+          ls target/surefire-reports/TEST-com.rentwear.integration.*.xml
+          if grep '<skipped' target/surefire-reports/TEST-com.rentwear.integration.*.xml; then
+            echo "::error::Có integration test bị bỏ qua"
+            exit 1
+          fi
+      - name: Bảng độ phủ
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            printf '## Độ phủ test backend\n\n| Package | Line | Branch |\n|---|---|---|\n'
+            awk -F, '
+              function pct(c, m) { return c + m ? sprintf("%.1f%% (%d/%d)", 100 * c / (c + m), c, c + m) : "-" }
+              function add(p) { bm[p] += $6; bc[p] += $7; lm[p] += $8; lc[p] += $9 }
+              NR > 1 { add("**Tổng**"); add($2) }
+              END { for (p in lc) print "| " p " | " pct(lc[p], lm[p]) " | " pct(bc[p], bm[p]) " |" }
+            ' target/site/jacoco/jacoco.csv | LC_ALL=C sort
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: jacoco
+          path: backend/target/site/jacoco
   frontend:
     runs-on: ubuntu-latest
     defaults:

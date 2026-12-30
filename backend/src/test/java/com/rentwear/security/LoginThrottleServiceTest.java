@@ -23,7 +23,7 @@ import com.rentwear.audit.AuditAction;
 import com.rentwear.audit.AuditService;
 import com.rentwear.audit.AuditTarget;
 
-// Câu đếm (cửa sổ 15 phút, hai request cùng lúc) chạy bằng SQL của Postgres: kiểm ở state/h12/skills/check.sh
+// Câu đếm (cửa sổ 15 phút, hai request cùng lúc) chạy bằng SQL của Postgres, test này không kiểm
 class LoginThrottleServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-26T03:00:00Z");
     private static final Duration LOCK = Duration.ofMinutes(15);

@@ -34,7 +34,7 @@ import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.RentalPolicies;
 import com.rentwear.rental.ops.ReturnFees;
 
-// Điều kiện lọc và thứ tự của từng danh sách chạy trên Postgres ở state/h9/skills/check.sh
+// Điều kiện lọc của từng danh sách chạy trên Postgres ở ReportQueriesIntegrationTest
 class StaffDashboardServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-22T03:00:00Z");
     private static final LocalDate TODAY = LocalDate.parse("2026-12-22");

@@ -38,7 +38,7 @@ import com.rentwear.security.SecurityConfig;
 import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 
-// Bộ lọc chạy bằng SQL của Postgres: kiểm ở state/h13/skills/check.sh
+// Bộ lọc chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = AdminAuditController.class,
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

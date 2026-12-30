@@ -1,0 +1,27 @@
+# Cấu hình của integration test (@ActiveProfiles("test"), xem PostgresIntegrationTest). Mọi khóa ở đây đều là giả.
+spring:
+  datasource:
+    # Testcontainers thay bằng địa chỉ thật. Để địa chỉ hỏng: lỡ thiếu container thì test đỏ, không chạm DB dev cổng 5432
+    url: jdbc:postgresql://localhost:1/testcontainers-only
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo,classpath:db/seed
+
+app:
+  jwt:
+    secret: integration-test-only-secret-0123456789abcdef
+  vnpay:
+    tmn-code: TESTCODE
+    hash-secret: integration-test-only-hash-secret
+    pay-url: https://sandbox.vnpay.invalid/pay
+  # Để trống: không gửi email, không upload. base-url hỏng để không bao giờ gọi Brevo thật
+  mail:
+    api-key: ""
+    from: ""
+    base-url: http://localhost:1
+  cloudinary:
+    cloud-name: ""
+    api-key: ""
+    api-secret: ""
+  bootstrap-admin:
+    email: ""
+    password: ""

@@ -61,7 +61,7 @@ import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
-// Truy vấn, bấm đúp và "ẩn thì điểm trung bình đổi" chạy trên Postgres ở state/h10/skills/check.sh
+// Truy vấn, bấm đúp và "ẩn thì điểm trung bình đổi" chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = {ReviewController.class, OrderReviewController.class, AdminReviewController.class},
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

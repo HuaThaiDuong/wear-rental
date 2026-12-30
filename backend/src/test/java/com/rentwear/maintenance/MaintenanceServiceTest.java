@@ -58,7 +58,7 @@ import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
 
-// Lọc, xếp, khóa và đổi đơn thật chạy trên Postgres ở state/h8/skills/check.sh
+// Lọc, xếp, khóa và đổi đơn thật chạy bằng SQL của Postgres, test này không kiểm
 @WebMvcTest(value = MaintenanceController.class,
         properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import(SecurityConfig.class)

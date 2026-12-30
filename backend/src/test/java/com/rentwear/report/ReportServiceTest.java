@@ -81,7 +81,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 
-// Gọi qua HTTP rồi đọc lại file. SQL so với Admin Dashboard trên Postgres ở state/d15/skills/check.sh
+// Gọi qua HTTP rồi đọc lại file. SQL so với Admin Dashboard trên Postgres ở ReportQueriesIntegrationTest
 @WebMvcTest(value = ReportController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
 @Import({SecurityConfig.class, ReportService.class, ReportServiceTest.FixedClock.class})
 class ReportServiceTest {
