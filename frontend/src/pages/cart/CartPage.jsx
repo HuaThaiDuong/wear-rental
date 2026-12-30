@@ -33,16 +33,24 @@ export function CartThumb({ item }) {
   );
 }
 
-export function CartMoney({ items }) {
-  const sum = (key) => formatVND(items.reduce((total, item) => total + item[key], 0));
+export function CartMoney({ items, voucherCode = null, discountAmount = 0, totalAmount = null }) {
+  const raw = (key) => items.reduce((total, item) => total + item[key], 0);
+  const sum = (key) => formatVND(raw(key));
+  const finalTotal = totalAmount != null ? totalAmount : raw("totalAmount");
   return (
     <dl className="cart-money">
       <dt>Tiền thuê</dt>
       <dd>{sum("rentalFee")}</dd>
+      {discountAmount > 0 && (
+        <>
+          <dt className="cart-money__discount">Giảm giá ({voucherCode})</dt>
+          <dd className="cart-money__discount">−{formatVND(discountAmount)}</dd>
+        </>
+      )}
       <dt>Tiền cọc <small>(hoàn lại sau khi trả đồ)</small></dt>
       <dd>{sum("depositAmount")}</dd>
       <dt className="is-total">Tổng</dt>
-      <dd className="is-total">{sum("totalAmount")}</dd>
+      <dd className="is-total">{formatVND(finalTotal)}</dd>
     </dl>
   );
 }

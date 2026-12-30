@@ -55,6 +55,19 @@ class CancellationPolicyTest {
         }
     }
 
+    // Giảm 234.567 → thực thu 1.000.000 → phí 30% = 300.000; hoàn = tổng đã giảm 2.500.000 − 300.000
+    @Test
+    void discountedOrder_feeOnNetRentalFee_refundIsPaidAmountMinusFee() {
+        RentalOrder o = order(RentalOrderStatus.CONFIRMED);
+        o.setVoucherCode("CHAOBAN");
+        o.setDiscountAmount(234_567L);
+        o.setTotalAmount(2_500_000L);
+        assertThat(o.getNetRentalFee()).isEqualTo(1_000_000L);
+        assertThat(policy.preview(o, FREE_UNTIL)).isEqualTo(new CancellationDto(true, FREE_UNTIL, 0L, 2_500_000L));
+        assertThat(policy.preview(o, FREE_UNTIL.plusSeconds(1)))
+                .isEqualTo(new CancellationDto(true, FREE_UNTIL, 300_000L, 2_200_000L));
+    }
+
     @Test
     void confirmed_fromStartDateVN_notAllowed_requireThrowsCancelTooLate() {
         // 19/12 17:00Z = 0h 20/12 giờ VN (UTC vẫn là 19/12): đã tới ngày nhận

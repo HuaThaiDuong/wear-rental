@@ -36,6 +36,10 @@ public class ChatMessage {
     @JoinColumn(name = "sender_id", nullable = false)
     private User sender;
 
+    /** true: nhân viên hoặc admin gửi, thay mặt cửa hàng. */
+    @Column(name = "from_store", nullable = false)
+    private boolean fromStore;
+
     @Column(nullable = false, length = 2000)
     private String content;
 
@@ -49,7 +53,4 @@ public class ChatMessage {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
-    @Column(name = "read_at")
-    private Instant readAt;
 }

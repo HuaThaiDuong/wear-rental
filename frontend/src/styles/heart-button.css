@@ -1,0 +1,9 @@
+.product__media { position: relative; }
+.heart { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #4a4f48; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); }
+.heart svg { fill: none; }
+.heart.is-on { color: #d92d3a; }
+.heart.is-on svg { fill: currentColor; }
+
+/* Cho phép biểu tượng dùng màu nền khi tim được chọn. */
+#i-heart { fill: inherit; }

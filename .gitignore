@@ -15,10 +15,6 @@ HELP.md
 
 # ===== IDE =====
 # IntelliJ IDEA
-.idea/dataSources.xml
-.idea/dataSources.local.xml
-.idea/dataSources/
-.idea/uiDesigner.xml
 *.iws
 *.ipr
 out/

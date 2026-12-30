@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -23,6 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.media.dto.MediaDto;
 import com.rentwear.media.dto.MediaItemRequest;
@@ -38,12 +42,14 @@ class ProductMediaServiceTest {
 
     private final ProductRepository productRepository = mock();
     private final ProductMediaRepository mediaRepository = mock();
+    private final AuditService audit = mock();
     private final ProductMediaService service = new ProductMediaService(productRepository, mediaRepository, mock(),
-            new MediaUrls("http://localhost:8080"), Clock.fixed(NOW, ZoneOffset.UTC));
+            new MediaUrls("http://localhost:8080"), audit, Clock.fixed(NOW, ZoneOffset.UTC));
     private final Product product = new Product();
 
     @BeforeEach
     void setUp() {
+        product.setName("Vest");
         given(productRepository.findById(4L)).willReturn(Optional.of(product));
         given(mediaRepository.saveAll(anyList())).willAnswer(inv -> inv.getArgument(0));
     }
@@ -60,6 +66,13 @@ class ProductMediaServiceTest {
         assertThatThrownBy(() -> service.replace(4L, Arrays.asList(items)))
                 .hasFieldOrPropertyWithValue("code", "VALIDATION_ERROR");
         verify(mediaRepository, never()).deleteByProductIdAndType(any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    private static ProductMedia stored(String url) {
+        ProductMedia m = new ProductMedia();
+        m.setUrl(url);
+        return m;
     }
 
     @Test
@@ -82,6 +95,21 @@ class ProductMediaServiceTest {
         order.verify(mediaRepository).flush();
         order.verify(mediaRepository).saveAll(saved.capture());
         assertThat(saved.getValue().getFirst().getUrl()).isEqualTo("/images/products/a.webp");
+        verify(audit).log(AuditAction.PRODUCT_MEDIA_CHANGED, AuditTarget.PRODUCT, 4L, "Vest", "Ảnh: 0 → 2; Video: 0 → 1");
+    }
+
+    @Test
+    void replace_sameMedia_isNotLogged_reorderIs() {
+        given(mediaRepository.findByProductIdAndTypeOrderBySortOrderAscIdAsc(4L, ProductMediaType.IMAGE))
+                .willReturn(List.of(stored("/images/a.webp"), stored("https://res.test/b.webp")));
+        MediaItemRequest a = image("http://localhost:8080/images/a.webp");
+        MediaItemRequest b = image("https://res.test/b.webp");
+
+        service.replace(4L, List.of(a, b));
+        verifyNoInteractions(audit);
+
+        service.replace(4L, List.of(b, a));
+        verify(audit).log(AuditAction.PRODUCT_MEDIA_CHANGED, AuditTarget.PRODUCT, 4L, "Vest", "Ảnh: đã sửa");
     }
 
     @Test

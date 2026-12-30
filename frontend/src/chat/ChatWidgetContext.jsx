@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+// { open, product, openChat(product?), closeChat(), clearProduct(), unread, refreshUnread() }, do CustomerLayout cấp
 export const ChatWidgetContext = createContext(null);
 
 export function useChatWidget() {

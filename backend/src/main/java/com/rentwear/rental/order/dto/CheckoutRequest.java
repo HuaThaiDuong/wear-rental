@@ -2,6 +2,8 @@ package com.rentwear.rental.order.dto;
 
 import java.util.List;
 
+import com.rentwear.voucher.dto.VoucherCheckRequest;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -23,13 +25,18 @@ public record CheckoutRequest(
         String customerPhone,
 
         @Size(max = 500, message = "Ghi chú tối đa 500 ký tự")
-        String note) {
+        String note,
 
-    // Id trùng thì gộp; trim tên, bỏ khoảng trắng và dấu chấm trong số điện thoại trước khi kiểm
+        // Không bắt buộc (Iter4 5.5)
+        String voucherCode) {
+
+    // Id trùng thì gộp; trim tên, bỏ khoảng trắng và dấu chấm trong số điện thoại trước khi kiểm.
+    // Mã giảm giá viết hoa, trống coi như không có mã
     public CheckoutRequest {
         cartItemIds = cartItemIds == null ? null : cartItemIds.stream().distinct().toList();
         customerName = customerName == null || customerName.isBlank() ? null : customerName.trim();
         customerPhone = customerPhone == null ? null : customerPhone.replaceAll("[\\s.]", "");
         note = note == null || note.isBlank() ? null : note.trim();
+        voucherCode = VoucherCheckRequest.normalizeCode(voucherCode);
     }
 }

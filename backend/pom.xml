@@ -63,6 +63,18 @@
 			<version>3.2.1</version>
 		</dependency>
 
+		<!-- Báo cáo Excel (ghi thẳng ra luồng) và hợp đồng PDF -->
+		<dependency>
+			<groupId>org.dhatim</groupId>
+			<artifactId>fastexcel</artifactId>
+			<version>0.20.3</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.librepdf</groupId>
+			<artifactId>openpdf</artifactId>
+			<version>3.0.7</version>
+		</dependency>
+
 		<!-- Bớt code getter/setter -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
@@ -79,6 +91,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.dhatim</groupId>
+			<artifactId>fastexcel-reader</artifactId>
+			<version>0.20.3</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

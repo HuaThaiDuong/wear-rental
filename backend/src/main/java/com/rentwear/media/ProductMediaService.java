@@ -3,13 +3,19 @@ package com.rentwear.media;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rentwear.audit.AuditAction;
+import com.rentwear.audit.AuditChanges;
+import com.rentwear.audit.AuditService;
+import com.rentwear.audit.AuditTarget;
 import com.rentwear.common.ApiException;
 import com.rentwear.common.MediaUrls;
 import com.rentwear.media.dto.MediaDto;
@@ -35,6 +41,7 @@ public class ProductMediaService {
     private final ProductMediaRepository productMediaRepository;
     private final CloudinarySigner signer;
     private final MediaUrls mediaUrls;
+    private final AuditService audit;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -64,6 +71,13 @@ public class ProductMediaService {
             throw validation("media: Link ảnh/video bị trùng");
         }
 
+        String changes = AuditChanges.between(
+                describe(currentUrls(productId, ProductMediaType.IMAGE), currentUrls(productId, ProductMediaType.VIDEO)),
+                describe(images, videos));
+        if (!changes.isEmpty()) {
+            audit.log(AuditAction.PRODUCT_MEDIA_CHANGED, AuditTarget.PRODUCT, productId, product.getName(), changes);
+        }
+
         // Xóa → flush → thêm mới, để không vướng uq_product_media_primary (như StaffProductService.update)
         productMediaRepository.deleteByProductIdAndType(productId, ProductMediaType.IMAGE);
         productMediaRepository.deleteByProductIdAndType(productId, ProductMediaType.VIDEO);
@@ -78,6 +92,18 @@ public class ProductMediaService {
 
     private List<String> storedUrls(List<MediaItemRequest> items, ProductMediaType type) {
         return items.stream().filter(i -> i.type().equals(type.name())).map(i -> mediaUrls.toStored(i.url())).toList();
+    }
+
+    private static Map<String, List<String>> describe(List<String> images, List<String> videos) {
+        Map<String, List<String>> m = new LinkedHashMap<>();
+        m.put("Ảnh", images);
+        m.put("Video", videos);
+        return m;
+    }
+
+    private List<String> currentUrls(Long productId, ProductMediaType type) {
+        return productMediaRepository.findByProductIdAndTypeOrderBySortOrderAscIdAsc(productId, type).stream()
+                .map(ProductMedia::getUrl).toList();
     }
 
     private static void addAll(List<ProductMedia> media, Product product, ProductMediaType type, List<String> urls) {

@@ -29,6 +29,13 @@ public class ChatConversation {
     @JoinColumn(name = "customer_id", nullable = false)
     private User customer;
 
+    // id tin mới nhất mỗi phía đã xem. Chỉ tăng, sửa bằng ChatConversationRepository.markReadBy...
+    @Column(name = "customer_last_read_id", nullable = false)
+    private long customerLastReadId;
+
+    @Column(name = "store_last_read_id", nullable = false)
+    private long storeLastReadId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

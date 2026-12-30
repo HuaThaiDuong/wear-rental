@@ -25,6 +25,7 @@ import com.rentwear.product.dto.QuoteDto;
 import com.rentwear.rental.DayFree;
 import com.rentwear.rental.Variant;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 // Các request đều không kèm token: kiểm luôn 3 API này là public
 @WebMvcTest(value = ProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
@@ -35,6 +36,9 @@ class ProductDetailControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private ProductService productService;

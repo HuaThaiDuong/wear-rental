@@ -1,265 +1,215 @@
 package com.rentwear.messaging;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
 import java.util.List;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.Optional;
 
-import com.rentwear.messaging.model.ChatConversation;
-import com.rentwear.messaging.model.ChatMessage;
-import com.rentwear.messaging.repo.ChatConversationRepository;
-import com.rentwear.messaging.repo.ChatMessageRepository;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rentwear.common.ApiException;
-import com.rentwear.common.MediaUrls;
-import com.rentwear.messaging.dto.ChatConversationResponse;
-import com.rentwear.messaging.dto.ChatConversationSummaryResponse;
+import com.rentwear.common.PageResponse;
+import com.rentwear.messaging.dto.ChatMessageDto;
 import com.rentwear.messaging.dto.ChatProductResponse;
-import com.rentwear.messaging.dto.ChatRequest;
-import com.rentwear.messaging.dto.ChatResponse;
-import com.rentwear.messaging.dto.StartChatRequest;
+import com.rentwear.messaging.dto.ChatRow;
+import com.rentwear.messaging.dto.ChatThread;
+import com.rentwear.messaging.model.ChatConversation;
+import com.rentwear.messaging.model.ChatMessage;
 import com.rentwear.messaging.model.ChatMessageType;
+import com.rentwear.messaging.repo.ChatConversationRepository;
+import com.rentwear.messaging.repo.ChatMessageRepository;
 import com.rentwear.product.Product;
-import com.rentwear.product.ProductMedia;
-import com.rentwear.product.ProductMediaRepository;
-import com.rentwear.product.ProductMediaType;
 import com.rentwear.product.ProductRepository;
 import com.rentwear.product.ProductStatus;
-import com.rentwear.user.Role;
+import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.user.User;
 import com.rentwear.user.UserRepository;
-import com.rentwear.user.UserStatus;
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Chat khách – cửa hàng (contract Bonus 1). Mỗi khách một hội thoại, tạo khi khách gửi tin đầu tiên. Đã đọc tính theo
+ * phía (khách / cửa hàng). Vai trò do SecurityConfig kiểm: /api/me/chat chỉ khách, /api/staff/chats là STAFF, ADMIN.
+ */
 @Service
 @RequiredArgsConstructor
 public class ChatService {
+    static final String STORE_NAME = "RentWear";
+    static final int PAGE_SIZE = 30;
+    static final int MAX_NEW = 100;
+    static final int MAX_PER_MINUTE = 20;
+    static final int MAX_LIMIT = 100;
+    static final int MAX_Q = 100;
+
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
+    private final ChatInboxQuery inboxQuery;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
-    private final ProductMediaRepository productMediaRepository;
-    private final MediaUrls mediaUrls;
+    private final OrderMapper orderMapper;
+    private final Clock clock;
+
+    // ---------- Khách ----------
 
     @Transactional(readOnly = true)
-    public List<ChatConversationSummaryResponse> list(Long userId) {
-        User user = requireChatUser(userId);
-        List<ChatConversation> conversations = switch (user.getRole()) {
-            case CUSTOMER -> conversationRepository.findByCustomer_IdOrderByUpdatedAtDescIdDesc(userId);
-            case STAFF -> conversationRepository.findAllByOrderByUpdatedAtDescIdDesc();
-            default -> throw forbidden();
-        };
-        return conversations.stream().map(conversation -> toSummary(conversation, userId)).toList();
+    public ChatThread customerThread(Long customerId, Long afterId, Long beforeId) {
+        requireOneCursor(afterId, beforeId);
+        return conversationRepository.findByCustomer_Id(customerId)
+                .map(c -> thread(c, false, afterId, beforeId))
+                .orElseGet(() -> new ChatThread(null, customerId, user(customerId).getFullName(), 0, false, List.of()));
     }
 
     @Transactional
-    public ChatConversationResponse start(Long userId, StartChatRequest request) {
-        User customer = requireRole(userId, Role.CUSTOMER);
-        activeStoreStaff();
-
-        Product product = request.productId() == null ? null : productRepository.findById(request.productId())
-                .filter(item -> item.getStatus() == ProductStatus.ACTIVE)
+    public ChatMessageDto sendAsCustomer(Long customerId, String content, Long productId) {
+        User customer = user(customerId);
+        Product product = productId == null ? null : productRepository.findById(productId)
+                .filter(p -> p.getStatus() == ProductStatus.ACTIVE)
                 .orElseThrow(() -> ApiException.notFound("Không tìm thấy sản phẩm"));
-
-        ChatConversation conversation = conversationRepository.findByCustomer_Id(userId).orElse(null);
-
-        if (conversation == null) {
-            Instant now = Instant.now();
-            conversation = new ChatConversation();
-            conversation.setCustomer(customer);
-            conversation.setCreatedAt(now);
-            conversation.setUpdatedAt(now);
-            conversation = conversationRepository.save(conversation);
+        ChatConversation conversation = lockOrCreate(customerId);
+        // Đếm sau khi khóa: gửi nhiều tin cùng lúc cũng không vượt được
+        Instant minuteAgo = Instant.now(clock).minus(Duration.ofMinutes(1));
+        if (messageRepository.countByConversation_IdAndFromStoreFalseAndCreatedAtAfter(conversation.getId(), minuteAgo)
+                >= MAX_PER_MINUTE) {
+            throw ApiException.tooManyRequests("TOO_MANY_REQUESTS", "Bạn gửi tin quá nhanh", 60);
         }
-        if (product != null) {
-            Instant now = Instant.now();
-            ChatMessage latest = messageRepository
-                    .findFirstByConversation_IdOrderByCreatedAtDescIdDesc(conversation.getId())
-                    .orElse(null);
-            boolean alreadyLinked = latest != null
-                    && latest.getType() == ChatMessageType.PRODUCT
-                    && latest.getProduct() != null
-                    && Objects.equals(latest.getProduct().getId(), product.getId());
-            if (alreadyLinked) {
-                return toConversation(conversation, userId);
-            }
-            ChatMessage productMessage = new ChatMessage();
-            productMessage.setConversation(conversation);
-            productMessage.setSender(customer);
-            productMessage.setContent("Mình muốn hỏi về sản phẩm này.");
-            productMessage.setType(ChatMessageType.PRODUCT);
-            productMessage.setProduct(product);
-            productMessage.setCreatedAt(now);
-            messageRepository.save(productMessage);
-            conversation.setUpdatedAt(now);
+        return append(conversation, customer, false, content, product);
+    }
+
+    /** Khách chưa có hội thoại thì không có gì để đánh dấu, không phải lỗi. */
+    @Transactional
+    public void readByCustomer(Long customerId, long lastMessageId) {
+        Optional<ChatConversation> conversation = conversationRepository.findByCustomer_Id(customerId);
+        if (conversation.isPresent()) {
+            Long id = conversation.get().getId();
+            requireMessage(id, lastMessageId);
+            conversationRepository.markReadByCustomer(id, lastMessageId);
         }
-        return toConversation(conversation, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadForCustomer(Long customerId) {
+        return messageRepository.countUnreadForCustomer(customerId);
+    }
+
+    // ---------- Cửa hàng ----------
+
+    @Transactional(readOnly = true)
+    public PageResponse<ChatRow> list(String q, boolean unreadOnly, int page, int limit) {
+        if (page < 1) {
+            throw ApiException.badRequest("page phải từ 1 trở lên");
+        }
+        if (limit < 1 || limit > MAX_LIMIT) {
+            throw ApiException.badRequest("limit phải từ 1 đến " + MAX_LIMIT);
+        }
+        if (q != null && q.trim().length() > MAX_Q) {
+            throw ApiException.badRequest("Từ khóa tối đa " + MAX_Q + " ký tự");
+        }
+        return PageResponse.of(inboxQuery.search(q, unreadOnly, PageRequest.of(page - 1, limit)));
+    }
+
+    @Transactional(readOnly = true)
+    public ChatThread storeThread(Long conversationId, Long afterId, Long beforeId) {
+        requireOneCursor(afterId, beforeId);
+        return thread(conversationRepository.findWithCustomerById(conversationId)
+                .orElseThrow(ChatService::conversationNotFound), true, afterId, beforeId);
     }
 
     @Transactional
-    public ChatConversationResponse get(Long userId, Long conversationId) {
-        ChatConversation conversation = requireParticipant(userId, conversationId);
-        List<ChatMessage> messages = messageRepository
-                .findByConversation_IdOrderByCreatedAtAscIdAsc(conversationId);
-        Instant readAt = Instant.now();
-        for (ChatMessage message : messages) {
-            if (!Objects.equals(message.getSender().getId(), userId) && message.getReadAt() == null) {
-                message.setReadAt(readAt);
-            }
-        }
-        messageRepository.saveAll(messages);
-        return toConversation(conversation, userId, messages);
+    public ChatMessageDto sendAsStore(Long staffId, Long conversationId, String content) {
+        User staff = user(staffId);
+        ChatConversation conversation = conversationRepository.findWithLockById(conversationId)
+                .orElseThrow(ChatService::conversationNotFound);
+        return append(conversation, staff, true, content, null);
     }
 
     @Transactional
-    public ChatResponse send(Long userId, Long conversationId, ChatRequest request) {
-        User sender = requireChatUser(userId);
-        ChatConversation conversation = requireParticipant(userId, conversationId);
-        Instant now = Instant.now();
+    public void readByStore(Long conversationId, long lastMessageId) {
+        requireMessage(conversationId, lastMessageId);
+        conversationRepository.markReadByStore(conversationId, lastMessageId);
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadForStore() {
+        return conversationRepository.countUnreadForStore();
+    }
+
+    // ---------- Dùng chung ----------
+
+    private ChatConversation lockOrCreate(Long customerId) {
+        return conversationRepository.findWithLockByCustomer_Id(customerId).orElseGet(() -> {
+            conversationRepository.insertIfAbsent(customerId, Instant.now(clock));
+            return conversationRepository.findWithLockByCustomer_Id(customerId).orElseThrow();
+        });
+    }
+
+    /** conversation phải đang bị khóa: id tin tăng đúng thứ tự commit, hỏi afterId mới không bỏ sót tin. */
+    private ChatMessageDto append(ChatConversation conversation, User sender, boolean fromStore, String content,
+            Product product) {
+        Instant now = Instant.now(clock);
         ChatMessage message = new ChatMessage();
         message.setConversation(conversation);
         message.setSender(sender);
-        message.setContent(request.content().trim());
-        message.setType(ChatMessageType.TEXT);
+        message.setFromStore(fromStore);
+        message.setContent(content);
+        message.setType(product == null ? ChatMessageType.TEXT : ChatMessageType.PRODUCT);
+        message.setProduct(product);
         message.setCreatedAt(now);
         message = messageRepository.save(message);
         conversation.setUpdatedAt(now);
-        return toMessage(message, userId);
+        return toDtos(List.of(message), fromStore).getFirst();
     }
 
-    private ChatConversationSummaryResponse toSummary(ChatConversation conversation, Long viewerId) {
-        ChatMessage latest = messageRepository
-                .findFirstByConversation_IdOrderByCreatedAtDescIdDesc(conversation.getId()).orElse(null);
-        User other = otherUser(conversation, viewerId);
-        Product product = latest != null && latest.getType() == ChatMessageType.PRODUCT
-                ? latest.getProduct()
-                : null;
-        return new ChatConversationSummaryResponse(
-                conversation.getId(),
-                other.getId(),
-                other.getFullName(),
-                product == null ? null : product.getId(),
-                product == null ? null : product.getName(),
-                product == null ? null : product.getSlug(),
-                latest == null ? null : latest.getContent(),
-                latest == null ? conversation.getUpdatedAt() : latest.getCreatedAt(),
-                messageRepository.countByConversation_IdAndSender_IdNotAndReadAtIsNull(
-                        conversation.getId(), viewerId));
-    }
-
-    private ChatConversationResponse toConversation(ChatConversation conversation, Long viewerId) {
-        return toConversation(conversation, viewerId,
-                messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(conversation.getId()));
-    }
-
-    private ChatConversationResponse toConversation(
-            ChatConversation conversation, Long viewerId, List<ChatMessage> messages) {
-        User other = otherUser(conversation, viewerId);
-        Map<Long, ChatProductResponse> productCards = messages.stream()
-                .map(ChatMessage::getProduct)
-                .filter(Objects::nonNull)
-                .distinct()
-                .map(this::toChatProduct)
-                .collect(Collectors.toMap(ChatProductResponse::id, Function.identity()));
-        return new ChatConversationResponse(
-                conversation.getId(),
-                other.getId(),
-                other.getFullName(),
-                messages.stream().map(message -> toMessage(message, viewerId, productCards)).toList());
-    }
-
-    private String productThumbnailUrl(Product product) {
-        if (product == null) {
-            return null;
+    private ChatThread thread(ChatConversation c, boolean storeView, Long afterId, Long beforeId) {
+        List<ChatMessage> messages;
+        boolean hasOlder = false;
+        if (afterId != null) {
+            messages = messageRepository.findByConversation_IdAndIdGreaterThanOrderByIdAsc(c.getId(), afterId,
+                    Limit.of(MAX_NEW));
+        } else {
+            // Lấy dư một tin để biết còn tin cũ hơn không
+            List<ChatMessage> newestFirst = messageRepository.findByConversation_IdAndIdLessThanOrderByIdDesc(c.getId(),
+                    beforeId == null ? Long.MAX_VALUE : beforeId, Limit.of(PAGE_SIZE + 1));
+            hasOlder = newestFirst.size() > PAGE_SIZE;
+            messages = newestFirst.stream().limit(PAGE_SIZE).toList().reversed();
         }
-        List<ProductMedia> images = productMediaRepository
-                .findByProductIdAndTypeOrderBySortOrderAscIdAsc(product.getId(), ProductMediaType.IMAGE);
-        ProductMedia thumbnail = images.stream()
-                .filter(media -> Boolean.TRUE.equals(media.getPrimary()))
-                .findFirst()
-                .orElseGet(() -> images.stream().findFirst().orElse(null));
-        return thumbnail == null ? null : mediaUrls.toPublic(thumbnail.getUrl());
+        return new ChatThread(c.getId(), c.getCustomer().getId(), c.getCustomer().getFullName(),
+                storeView ? c.getCustomerLastReadId() : c.getStoreLastReadId(), hasOlder, toDtos(messages, storeView));
     }
 
-    private ChatResponse toMessage(ChatMessage message, Long viewerId) {
-        return toMessage(message, viewerId, message.getProduct() == null
-                ? Map.of()
-                : Map.of(message.getProduct().getId(), toChatProduct(message.getProduct())));
+    private List<ChatMessageDto> toDtos(List<ChatMessage> messages, boolean storeView) {
+        Map<Long, String> thumbnails = orderMapper.thumbnails(messages.stream()
+                .filter(m -> m.getProduct() != null).map(m -> m.getProduct().getId()).distinct().toList());
+        return messages.stream().map(m -> {
+            Product p = m.getProduct();
+            return new ChatMessageDto(m.getId(), m.isFromStore(),
+                    m.isFromStore() && !storeView ? STORE_NAME : m.getSender().getFullName(), m.getContent(),
+                    m.getType(), p == null ? null : ChatProductResponse.of(p, thumbnails.get(p.getId())),
+                    m.getCreatedAt());
+        }).toList();
     }
 
-    private ChatResponse toMessage(
-            ChatMessage message, Long viewerId, Map<Long, ChatProductResponse> productCards) {
-        Product product = message.getProduct();
-        return new ChatResponse(
-                message.getId(),
-                message.getSender().getId(),
-                message.getSender().getFullName(),
-                message.getContent(),
-                message.getType(),
-                product == null ? null : productCards.get(product.getId()),
-                Objects.equals(message.getSender().getId(), viewerId),
-                message.getCreatedAt(),
-                message.getReadAt());
+    private User user(Long id) {
+        return userRepository.findById(id).orElseThrow(() -> ApiException.notFound("Không tìm thấy tài khoản"));
     }
 
-    private ChatProductResponse toChatProduct(Product product) {
-        return new ChatProductResponse(
-                product.getId(),
-                product.getName(),
-                product.getSlug(),
-                productThumbnailUrl(product),
-                product.getPricePerDay());
-    }
-
-    private User otherUser(ChatConversation conversation, Long viewerId) {
-        if (Objects.equals(conversation.getCustomer().getId(), viewerId)) {
-            return activeStoreStaff();
+    private void requireMessage(Long conversationId, long messageId) {
+        if (!messageRepository.existsByIdAndConversation_Id(messageId, conversationId)) {
+            throw ApiException.notFound("Không tìm thấy tin nhắn");
         }
-        return conversation.getCustomer();
     }
 
-    private ChatConversation requireParticipant(Long userId, Long conversationId) {
-        ChatConversation conversation = conversationRepository.findById(conversationId)
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy hội thoại"));
-        User viewer = requireChatUser(userId);
-        boolean isCustomerParticipant = Objects.equals(conversation.getCustomer().getId(), userId);
-        boolean isStoreStaff = viewer.getRole() == Role.STAFF || viewer.getRole() == Role.ADMIN;
-        if (!isCustomerParticipant && !isStoreStaff) {
-            throw ApiException.notFound("Không tìm thấy hội thoại");
+    private static void requireOneCursor(Long afterId, Long beforeId) {
+        if (afterId != null && beforeId != null) {
+            throw ApiException.badRequest("Chỉ gửi afterId hoặc beforeId");
         }
-        return conversation;
     }
 
-    private User requireChatUser(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> ApiException.notFound("Không tìm thấy tài khoản"));
-        if (user.getRole() != Role.CUSTOMER && user.getRole() != Role.STAFF) {
-            throw forbidden();
-        }
-        return user;
-    }
-
-    private User requireRole(Long userId, Role role) {
-        User user = requireChatUser(userId);
-        if (user.getRole() != role) {
-            throw forbidden();
-        }
-        return user;
-    }
-
-    private User activeStoreStaff() {
-        return userRepository.findFirstByRoleAndStatusOrderByFullNameAsc(Role.STAFF, UserStatus.ACTIVE)
-                .orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STORE_UNAVAILABLE",
-                        "Cửa hàng hiện chưa sẵn sàng nhận tin nhắn"));
-    }
-
-    private static ApiException forbidden() {
-        return new ApiException(HttpStatus.FORBIDDEN, "CHAT_FORBIDDEN", "Bạn không có quyền sử dụng tin nhắn");
+    private static ApiException conversationNotFound() {
+        return ApiException.notFound("Không tìm thấy hội thoại");
     }
 }

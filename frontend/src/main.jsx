@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 import { CartProvider } from "./cart/CartContext.jsx";
+import { WishlistProvider } from "./wishlist/WishlistContext.jsx";
 import App from "./App.jsx";
 
 createRoot(document.getElementById("root")).render(
@@ -10,7 +11,9 @@ createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <App />
+          <WishlistProvider>
+            <App />
+          </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>

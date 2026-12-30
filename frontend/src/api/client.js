@@ -16,21 +16,23 @@ export function clearToken() {
 }
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, retryAfterSeconds) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds; // chỉ có ở lỗi 429
   }
 }
 
-// Hàm xử lý khi token hết hạn / không hợp lệ (401)
+// Hàm xử lý khi token hết hạn / không hợp lệ / bị thu hồi (401), nhận mã lỗi (vd "TOKEN_REVOKED")
 let unauthorizedHandler = null;
 
 export function setUnauthorizedHandler(fn) {
   unauthorizedHandler = fn;
 }
 
-async function request(method, path, body) {
+// Gắn token, gửi, đổi mọi lỗi thành ApiError. Trả Response thành công, nơi gọi tự đọc nội dung
+async function send(method, path, body) {
   const headers = {};
   const init = { method, headers };
 
@@ -51,26 +53,46 @@ async function request(method, path, body) {
     throw new ApiError(0, "NETWORK_ERROR", "Không kết nối được máy chủ");
   }
 
-  if (res.status === 204) return null;
-  if (res.ok) return res.json();
+  if (res.ok) return res;
 
   let code = "UNKNOWN";
   let message = `Lỗi ${res.status}`;
+  let retryAfterSeconds;
   try {
     const data = await res.json();
     if (data?.code) code = data.code;
     if (data?.message) message = data.message;
+    retryAfterSeconds = data?.retryAfterSeconds;
   } catch {
     // Giữ code/message mặc định nếu không đọc được JSON
   }
 
-  // Chỉ xóa token và gọi handler khi 401 mà request có gửi kèm token
-  if (res.status === 401 && token) {
+  // Chỉ xóa token và gọi handler khi token bị từ chối vẫn là token đang lưu. Request cũ về trễ
+  // (đã đổi mật khẩu nên có token mới, hoặc đã đăng xuất) thì bỏ qua
+  if (res.status === 401 && token && getToken() === token) {
     clearToken();
-    if (unauthorizedHandler) unauthorizedHandler();
+    if (unauthorizedHandler) unauthorizedHandler(code);
   }
 
-  throw new ApiError(res.status, code, message);
+  throw new ApiError(res.status, code, message, retryAfterSeconds);
+}
+
+async function request(method, path, body) {
+  const res = await send(method, path, body);
+  return res.status === 204 ? null : res.json();
+}
+
+// Tải file có token (Excel, PDF): thẻ <a href> thường không gửi được header Authorization
+async function download(path, filename) {
+  const res = await send("GET", path);
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export const api = {
@@ -79,6 +101,7 @@ export const api = {
   put: (path, body) => request("PUT", path, body),
   patch: (path, body) => request("PATCH", path, body),
   del: (path) => request("DELETE", path),
+  download,
 };
 
 // Giữ export apiGet cho các component ở trang chủ đang dùng

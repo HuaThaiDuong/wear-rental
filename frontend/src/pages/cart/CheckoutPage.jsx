@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { useCart } from "../../cart/CartContext.jsx";
 import { cartProblemLabel } from "../../utils/orders.js";
 import { normalizePhone, validateFullName, validatePhone } from "../../utils/validators.js";
+import VoucherBox from "../../components/VoucherBox.jsx";
 import { CartMoney, CartThumb, datesLabel, variantLabel } from "./CartPage.jsx";
 import "../../styles/forms.css";
 import "../../styles/products.css";
@@ -87,6 +88,15 @@ function CheckoutForm({ lines }) {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [appliedQuote, setAppliedQuote] = useState(null);
+  const [voucherError, setVoucherError] = useState("");
+  const cartItemIds = lines.map((i) => i.id);
+  const cartItemIdsKey = cartItemIds.join(",");
+
+  useEffect(() => {
+    setAppliedQuote(null);
+    setVoucherError("");
+  }, [cartItemIdsKey]);
 
   const field = (name) => ({
     id: `checkout-${name}`,
@@ -108,6 +118,7 @@ function CheckoutForm({ lines }) {
     const found = Object.fromEntries(Object.keys(VALIDATE).map((name) => [name, VALIDATE[name](values[name])]));
     setErrors(found);
     setSubmitError(null);
+    setVoucherError("");
     const firstInvalid = Object.keys(found).find((name) => found[name]);
     if (firstInvalid) {
       event.currentTarget.elements[firstInvalid].focus(); // trên điện thoại ô lỗi nằm ngoài màn hình
@@ -116,15 +127,22 @@ function CheckoutForm({ lines }) {
     setSubmitting(true);
     try {
       const order = await api.post("/me/orders", {
-        cartItemIds: lines.map((i) => i.id),
+        cartItemIds,
         customerName: values.customerName.trim(),
         customerPhone: normalizePhone(values.customerPhone),
         note: values.note.trim() || null,
+        ...(appliedQuote ? { voucherCode: appliedQuote.code } : {}),
       });
       refresh();
       navigate(`/payment/${order.id}`, { replace: true });
     } catch (err) {
-      setSubmitError(err);
+      if (err?.code?.startsWith("VOUCHER_")) {
+        setAppliedQuote(null);
+        setSubmitError(null);
+        setVoucherError(err.message);
+      } else {
+        setSubmitError(err);
+      }
       setSubmitting(false);
     }
   };
@@ -166,7 +184,29 @@ function CheckoutForm({ lines }) {
             </li>
           ))}
         </ul>
-        <CartMoney items={lines} />
+        <VoucherBox
+          cartItemIds={cartItemIds}
+          applied={appliedQuote}
+          error={voucherError}
+          setError={setVoucherError}
+          onApply={(quote) => {
+            if (quote.rentalFee - quote.discountAmount + quote.depositAmount !== quote.totalAmount) {
+              console.warn("VoucherQuote totalAmount mismatch", quote);
+            }
+            setAppliedQuote(quote);
+            setVoucherError("");
+          }}
+          onRemove={() => {
+            setAppliedQuote(null);
+            setVoucherError("");
+          }}
+        />
+        <CartMoney
+          items={lines}
+          voucherCode={appliedQuote?.code ?? null}
+          discountAmount={appliedQuote?.discountAmount ?? 0}
+          totalAmount={appliedQuote?.totalAmount ?? null}
+        />
         <Policies />
         {submitError && (
           <div className="form-alert" role="alert">

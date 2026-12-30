@@ -1,57 +1,55 @@
 package com.rentwear.messaging;
 
-import java.util.List;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.rentwear.messaging.dto.ChatConversationResponse;
-import com.rentwear.messaging.dto.ChatConversationSummaryResponse;
+import com.rentwear.messaging.dto.ChatMessageDto;
 import com.rentwear.messaging.dto.ChatRequest;
-import com.rentwear.messaging.dto.ChatResponse;
-import com.rentwear.messaging.dto.StartChatRequest;
+import com.rentwear.messaging.dto.ChatThread;
+import com.rentwear.messaging.dto.ReadRequest;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/** Hội thoại của khách đang đăng nhập (contract Bonus 1.2). Chỉ CUSTOMER, do luật /api/me/chat/** trong SecurityConfig. */
 @RestController
-@RequestMapping("/api/messages")
+@RequestMapping("/api/me/chat")
 @RequiredArgsConstructor
 public class ChatController {
     private final ChatService chatService;
 
+    public record UnreadCount(long count) {
+    }
+
     @GetMapping
-    public List<ChatConversationSummaryResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return chatService.list(userId(jwt));
+    public ChatThread thread(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long afterId,
+            @RequestParam(required = false) Long beforeId) {
+        return chatService.customerThread(userId(jwt), afterId, beforeId);
     }
 
-    @PostMapping("/conversations")
+    @PostMapping("/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    public ChatConversationResponse start(
-            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody StartChatRequest request) {
-        return chatService.start(userId(jwt), request);
+    public ChatMessageDto send(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChatRequest request) {
+        return chatService.sendAsCustomer(userId(jwt), request.content(), request.productId());
     }
 
-    @GetMapping("/conversations/{id}")
-    public ChatConversationResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
-        return chatService.get(userId(jwt), id);
+    @PostMapping("/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void read(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReadRequest request) {
+        chatService.readByCustomer(userId(jwt), request.lastMessageId());
     }
 
-    @PostMapping("/conversations/{id}/messages")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ChatResponse send(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long id,
-            @Valid @RequestBody ChatRequest request) {
-        return chatService.send(userId(jwt), id, request);
+    @GetMapping("/unread-count")
+    public UnreadCount unreadCount(@AuthenticationPrincipal Jwt jwt) {
+        return new UnreadCount(chatService.unreadForCustomer(userId(jwt)));
     }
 
     private static Long userId(Jwt jwt) {

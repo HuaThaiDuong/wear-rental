@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.rentwear.common.ApiException;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 // Có SecurityConfig: các test dưới gọi không kèm token, nên kiểm luôn "GET /api/products không cần token → 200"
 @WebMvcTest(value = ProductController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
@@ -23,6 +24,9 @@ import com.rentwear.security.SecurityConfig;
 class ProductControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private ProductService productService;

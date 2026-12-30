@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useCart } from "../../cart/CartContext.jsx";
 import Countdown from "../../components/Countdown.jsx";
+import DownloadButton from "../../components/DownloadButton.jsx";
 import Modal from "../../components/Modal.jsx";
 import OrderStatusBadge from "../../components/OrderStatusBadge.jsx";
+import OrderReviews from "../../components/reviews/OrderReviews.jsx";
+import ExtendModal from "../../components/rental/ExtendModal.jsx";
+import ExtensionHistory from "../../components/rental/ExtensionHistory.jsx";
 import { formatDate } from "../../utils/dates.js";
 import { formatDateTime, formatVND } from "../../utils/format.js";
-import { isAwaitingPickupPayment } from "../../utils/orders.js";
+import { RETURN_CONDITION, isAwaitingPickupPayment } from "../../utils/orders.js";
 import "../../styles/forms.css";
 import "../../styles/my-rentals.css";
 
@@ -17,11 +21,13 @@ const CANCELLED_BY_LABEL = {
   SYSTEM: "Hệ thống",
 };
 
-// Gom các bộ giống nhau (cùng productId, size, color) thành 1 dòng "× N", giữ nguyên thứ tự API
+// Gom các bộ giống nhau (cùng productId, size, color) thành 1 dòng "× N", giữ nguyên thứ tự API.
+// Đơn đã có bộ được trả thì để riêng từng bộ: mỗi bộ có tình trạng và phí riêng
 function groupOrderItems(items) {
   const map = new Map();
+  const separate = items?.some((item) => item.returnedAt);
   for (const item of Array.isArray(items) ? items : []) {
-    const key = `${item.productId}::${item.size ?? ""}::${item.color ?? ""}`;
+    const key = separate ? item.id : `${item.productId}::${item.size ?? ""}::${item.color ?? ""}`;
     const existing = map.get(key);
     if (existing) {
       existing.quantity += 1;
@@ -29,6 +35,7 @@ function groupOrderItems(items) {
     } else {
       map.set(key, {
         ...item,
+        key,
         quantity: 1,
         totalRentalFee: Number(item.rentalFee ?? 0),
       });
@@ -39,6 +46,7 @@ function groupOrderItems(items) {
 
 export default function MyRentalDetailPage() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { refresh: refreshCart } = useCart();
 
@@ -55,6 +63,14 @@ export default function MyRentalDetailPage() {
   const [cancelModalError, setCancelModalError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const [extendOpen, setExtendOpen] = useState(false);
+
+  const clearExtensionParam = () => {
+    if (!searchParams.has("extension")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("extension");
+    setSearchParams(next, { replace: true });
+  };
 
   const loadOrder = useCallback(async () => {
     setLoading(true);
@@ -76,6 +92,17 @@ export default function MyRentalDetailPage() {
 
   useEffect(() => {
     loadOrder();
+  }, [loadOrder]);
+
+  // Bấm Back từ trang VNPay: trình duyệt khôi phục nguyên trang cũ, hộp gia hạn vẫn đang ở trạng thái chuyển thanh toán
+  useEffect(() => {
+    const onPageShow = (event) => {
+      if (!event.persisted) return;
+      setExtendOpen(false);
+      loadOrder();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
   }, [loadOrder]);
 
   const openCancelModal = () => {
@@ -185,8 +212,14 @@ export default function MyRentalDetailPage() {
   const groupedItems = groupOrderItems(order.items);
   const canCancel = Boolean(order.cancellation?.allowed);
   const canReorder = order.status === "EXPIRED" || order.status === "CANCELLED";
-  const showActions = canCancel || canReorder;
+  const hasContract = ["CONFIRMED", "PICKED_UP", "RETURNED", "COMPLETED"].includes(order.status);
+  const canExtend = Boolean(order.canExtend);
+  const showActions = canCancel || canReorder || hasContract || canExtend;
   const awaitingPickup = isAwaitingPickupPayment(order);
+  const extParamId = searchParams.get("extension");
+  const returnedExtension = extParamId
+    ? (order.extensions ?? []).find((e) => String(e.id) === extParamId) ?? null
+    : null;
 
   return (
     <main className="container flow-page">
@@ -206,6 +239,19 @@ export default function MyRentalDetailPage() {
           </div>
         )}
 
+        {returnedExtension && (
+          <ExtensionReturnBanner
+            extension={returnedExtension}
+            canExtend={canExtend}
+            onRecheck={loadOrder}
+            onExtend={() => {
+              clearExtensionParam();
+              setExtendOpen(true);
+            }}
+            onDismiss={clearExtensionParam}
+          />
+        )}
+
         {/* Khối 1: đầu đơn + hộp trạng thái */}
         <section className="flow-card rental-card">
           <div className="rental-head">
@@ -214,7 +260,12 @@ export default function MyRentalDetailPage() {
               <h1>{order.code}</h1>
               <p className="rental-meta">Đặt lúc {formatDateTime(order.createdAt)}</p>
             </div>
-            <OrderStatusBadge status={order.status} awaitingPickup={awaitingPickup} />
+            <span className="status-badges">
+              <OrderStatusBadge status={order.status} awaitingPickup={awaitingPickup} />
+              {order.overdue && (
+                <span className="status-badge status-badge--danger">Quá hạn {order.lateDays} ngày</span>
+              )}
+            </span>
           </div>
 
           {order.canPay && (
@@ -258,6 +309,8 @@ export default function MyRentalDetailPage() {
                 Nhận {formatDate(order.startDate)} – Trả {formatDate(order.endDate)} · {order.rentalDays} ngày
               </strong>
             </p>
+            {order.pickedUpAt && <p>Đã nhận đồ lúc {formatDateTime(order.pickedUpAt)}</p>}
+            {order.returnedAt && <p>Đã trả đủ đồ lúc {formatDateTime(order.returnedAt)}</p>}
             {order.store && (
               <>
                 <p>
@@ -299,7 +352,7 @@ export default function MyRentalDetailPage() {
             {groupedItems.map((group) => (
               <li
                 className="rental-item"
-                key={`${group.productId}-${group.size ?? ""}-${group.color ?? ""}`}
+                key={group.key}
               >
                 {group.thumbnailUrl ? (
                   <img
@@ -319,6 +372,7 @@ export default function MyRentalDetailPage() {
                     Size {group.size}
                     {group.color ? ` · ${group.color}` : ""} · {formatVND(group.pricePerDay)}/ngày
                   </p>
+                  {group.returnedAt && <ReturnInfo item={group} />}
                 </div>
                 <span className="rental-item__price">{formatVND(group.totalRentalFee)}</span>
               </li>
@@ -334,6 +388,12 @@ export default function MyRentalDetailPage() {
               <span>Tiền thuê</span>
               <span>{formatVND(order.rentalFee)}</span>
             </div>
+            {order.discountAmount > 0 && (
+              <div className="rental-money__row rental-money__row--discount">
+                <span>Giảm giá ({order.voucherCode})</span>
+                <span>−{formatVND(order.discountAmount)}</span>
+              </div>
+            )}
             <div className="rental-money__row">
               <span>Tiền cọc</span>
               <span>{formatVND(order.depositAmount)}</span>
@@ -352,9 +412,33 @@ export default function MyRentalDetailPage() {
           </div>
         </section>
 
+        {/* Quyết toán cọc: chỉ có sau khi trả bộ cuối cùng */}
+        {order.depositRefund != null && <Settlement order={order} />}
+
+        {["RETURNED", "COMPLETED"].includes(order.status) && <OrderReviews orderId={order.id} />}
+
+        <ExtensionHistory extensions={order.extensions} />
+
         {/* Khối 5: thao tác */}
         {showActions && (
           <div className="rental-actions">
+            {canExtend && (
+              <button
+                type="button"
+                className="rental-btn rental-btn--primary"
+                onClick={() => {
+                  clearExtensionParam();
+                  setExtendOpen(true);
+                }}
+              >
+                Gia hạn
+              </button>
+            )}
+            {hasContract && (
+              <DownloadButton className="rental-btn" path={`/me/orders/${order.id}/contract`} filename={`hop-dong-${order.code}.pdf`}>
+                Tải hợp đồng
+              </DownloadButton>
+            )}
             {canCancel && (
               <button type="button" className="rental-btn rental-btn--danger" onClick={openCancelModal}>
                 Hủy đơn
@@ -443,6 +527,145 @@ export default function MyRentalDetailPage() {
           </div>
         )}
       </Modal>
+
+      <ExtendModal
+        open={extendOpen}
+        orderId={order.id}
+        mode="customer"
+        onClose={() => setExtendOpen(false)}
+      />
     </main>
   );
+}
+
+// Tình trạng và phí của một bộ đã trả
+function ReturnInfo({ item }) {
+  const condition = RETURN_CONDITION[item.returnCondition] ?? { label: item.returnCondition, tone: "neutral" };
+  return (
+    <div className="rental-return">
+      <p>
+        <span className={`status-badge status-badge--${condition.tone}`}>{condition.label}</span>
+        <span>Trả lúc {formatDateTime(item.returnedAt)}</span>
+      </p>
+      {item.lateFee > 0 && <p>Phí trả trễ {item.lateDays} ngày: {formatVND(item.lateFee)}</p>}
+      {item.damageFee > 0 && (
+        <p>{item.returnCondition === "LOST" ? "Phí mất đồ" : "Phí hư hỏng"}: {formatVND(item.damageFee)}</p>
+      )}
+      {item.inspectionNote && <p>Ghi chú: {item.inspectionNote}</p>}
+    </div>
+  );
+}
+
+function Settlement({ order }) {
+  const done = order.status === "COMPLETED";
+  const extra = order.extraCharge > 0;
+  return (
+    <section className="flow-card rental-card">
+      <h2 className="rental-card__title">Quyết toán tiền cọc</h2>
+      <div className="rental-money">
+        <div className="rental-money__row">
+          <span>Tiền cọc</span>
+          <span>{formatVND(order.depositAmount)}</span>
+        </div>
+        <div className="rental-money__row">
+          <span>Phí trả trễ</span>
+          <span>{formatVND(order.lateFee)}</span>
+        </div>
+        <div className="rental-money__row">
+          <span>Phí hư hỏng, mất đồ</span>
+          <span>{formatVND(order.damageFee)}</span>
+        </div>
+        <div className="rental-money__row rental-money__row--total">
+          <span>{extra ? "Phí thu thêm" : "Cọc hoàn lại"}</span>
+          <span>{formatVND(extra ? order.extraCharge : order.depositRefund)}</span>
+        </div>
+      </div>
+      {!done && (
+        <p className="rental-meta">
+          {extra ? "Cửa hàng sẽ liên hệ để thu khoản này." : "Cửa hàng đang xử lý khoản hoàn cọc này."}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ExtensionReturnBanner({ extension, canExtend, onRecheck, onExtend, onDismiss }) {
+  const { status, newEndDate, failReason, fee } = extension;
+
+  if (status === "APPLIED") {
+    return (
+      <div className="ext-banner ext-banner--applied" role="status">
+        <div className="ext-banner__body">
+          <p>
+            <strong>Gia hạn thành công, ngày trả mới {formatDate(newEndDate)}</strong>
+          </p>
+        </div>
+        <div className="ext-banner__actions">
+          <button type="button" className="rental-btn" onClick={onDismiss}>
+            Đóng
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "PENDING") {
+    return (
+      <div className="ext-banner ext-banner--pending" role="status">
+        <div className="ext-banner__body">
+          <p>Chưa nhận được thanh toán, vui lòng đợi ít phút</p>
+        </div>
+        <div className="ext-banner__actions">
+          <button type="button" className="rental-btn rental-btn--primary" onClick={onRecheck}>
+            Kiểm tra lại
+          </button>
+          <button type="button" className="rental-btn" onClick={onDismiss}>
+            Đóng
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "CANCELLED" || status === "EXPIRED") {
+    return (
+      <div className="ext-banner ext-banner--neutral" role="status">
+        <div className="ext-banner__body">
+          <p>Bạn chưa thanh toán, ngày trả chưa thay đổi</p>
+        </div>
+        <div className="ext-banner__actions">
+          {canExtend && (
+            <button type="button" className="rental-btn rental-btn--primary" onClick={onExtend}>
+              Gia hạn
+            </button>
+          )}
+          <button type="button" className="rental-btn" onClick={onDismiss}>
+            Đóng
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "FAILED") {
+    return (
+      <div className="ext-banner ext-banner--failed" role="alert">
+        <div className="ext-banner__body">
+          {failReason && (
+            <p>
+              <strong>{failReason}</strong>
+            </p>
+          )}
+          <p>Cửa hàng sẽ hoàn lại {formatVND(fee)}</p>
+        </div>
+        <div className="ext-banner__actions">
+          <button type="button" className="rental-btn" onClick={onDismiss}>
+            Đóng
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }

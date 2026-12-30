@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client.js";
+import RetryCountdown from "../../components/RetryCountdown.jsx";
 import { validateEmail } from "../../utils/validators.js";
 import "../../styles/forms.css";
 
@@ -18,6 +19,7 @@ export default function ForgotPasswordPage() {
   const [touched, setTouched] = useState(false);
   const [alert, setAlert] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [blocked, setBlocked] = useState(null); // lỗi 429 đang phải chờ
   const [hasSent, setHasSent] = useState(false);
 
   const updateEmail = (value) => {
@@ -29,7 +31,7 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || blocked) return;
     setAlert("");
 
     const normalizedEmail = email.trim();
@@ -43,6 +45,7 @@ export default function ForgotPasswordPage() {
       await api.post("/auth/forgot-password", { email: normalizedEmail });
       setHasSent(true);
     } catch (error) {
+      if (error?.retryAfterSeconds) setBlocked(error);
       setAlert(apiErrorMessage(error));
     } finally {
       setIsSubmitting(false);
@@ -101,7 +104,8 @@ export default function ForgotPasswordPage() {
           </span>
         )}
 
-        <button className="btn-primary" type="submit" disabled={isSubmitting}>
+        <RetryCountdown error={blocked} onDone={() => { setBlocked(null); setAlert(""); }} />
+        <button className="btn-primary" type="submit" disabled={isSubmitting || Boolean(blocked)}>
           {isSubmitting ? "Đang xử lý..." : "Gửi link đặt lại"}
         </button>
         <Link className="flow-link" to="/login">Quay lại đăng nhập</Link>

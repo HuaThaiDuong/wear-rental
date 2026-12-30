@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.rentwear.auth.dto.AuthResponse;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 import com.rentwear.user.User;
 import com.rentwear.user.UserService;
 
@@ -30,6 +31,9 @@ import com.rentwear.user.UserService;
 class AuthControllerTest {
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private AuthService authService;

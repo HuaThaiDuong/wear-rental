@@ -6,8 +6,10 @@ import { useCart } from "../../cart/CartContext.jsx";
 import { useChatWidget } from "../../chat/ChatWidgetContext.jsx";
 import Icon from "../../components/Icon.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
+import ProductReviews from "../../components/reviews/ProductReviews.jsx";
 import DateRangePicker from "../../components/rental/DateRangePicker.jsx";
 import ProductGallery from "../../components/rental/ProductGallery.jsx";
+import SizeChart from "../../components/rental/SizeChart.jsx";
 import VariantPicker from "../../components/rental/VariantPicker.jsx";
 import { formatPolicyValue } from "../../utils/catalog.js";
 import { addDays, formatDate, formatDateShort, monthGrid, readDate, rentalDays, todayVN } from "../../utils/dates.js";
@@ -15,6 +17,7 @@ import { formatVND } from "../../utils/format.js";
 import { toQuery } from "../../utils/query.js";
 import "../../styles/products.css";
 import "../../styles/product-detail.css";
+import "../../styles/fitting.css";
 
 const MAX_QUANTITY = 5;
 // shortcut: bảng size là ảnh thứ 14 của vest, nhận theo tên file; thêm trường sizeChart vào API khi nhiều sản phẩm có bảng size
@@ -28,8 +31,6 @@ export default function ProductDetailPage() {
 }
 
 function ProductDetail({ slug }) {
-  const { user } = useAuth();
-  const { openChat } = useChatWidget();
   const path = `/products/${encodeURIComponent(slug)}`;
   const [product, setProduct] = useState(null);
   const [error, setError] = useState(null);
@@ -96,30 +97,11 @@ function ProductDetail({ slug }) {
             </div>
           )}
           {product.variants.length > 0 ? (
-            <RentalForm product={product} path={path} sizeChart={product.media.find(isSizeChart)?.url} />
+            <RentalForm product={product} path={path} sizeChart={<SizeChart categorySlug={category.slug} imageUrl={product.media.find(isSizeChart)?.url} />} />
           ) : (
             <p className="detail-soldout">Tạm hết đồ</p>
           )}
-          {(!user || user.role === "CUSTOMER") && (
-            user ? (
-              <button
-                type="button"
-                className="detail-chat-link"
-                onClick={() => openChat(product.id)}
-              >
-                <Icon name="i-message" size={18} />
-                Chat với cửa hàng
-              </button>
-            ) : (
-              <Link
-                className="detail-chat-link"
-                to={`/login?redirect=${encodeURIComponent(`/?openChatProduct=${product.id}`)}`}
-              >
-                <Icon name="i-message" size={18} />
-                Chat với cửa hàng
-              </Link>
-            )
-          )}
+          <ChatButton product={product} path={path} />
         </div>
       </div>
 
@@ -129,9 +111,55 @@ function ProductDetail({ slug }) {
           <p className="detail-description">{product.description}</p>
         </section>
       )}
+      <ProductReviews key={product.slug} slug={product.slug} />
       <Policies />
       <SimilarProducts product={product} />
     </main>
+  );
+}
+
+// Mở khung chat với sản phẩm này nằm sẵn trên ô nhập. Chưa đăng nhập thì đăng nhập rồi về lại đây (?chat=1)
+function ChatButton({ product, path }) {
+  const { user } = useAuth();
+  const { openChat } = useChatWidget();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const openRequested = params.get("chat") === "1";
+
+  const askAboutProduct = () => openChat({
+    id: product.id,
+    name: product.name,
+    thumbnailUrl: product.media.find((m) => m.type === "IMAGE")?.url,
+    pricePerDay: product.pricePerDay,
+  });
+
+  useEffect(() => {
+    if (!openRequested || !user) return;
+    if (user.role === "CUSTOMER") askAboutProduct();
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("chat");
+      return next;
+    }, { replace: true });
+  }, [openRequested, user]);
+
+  if (user && user.role !== "CUSTOMER") return null;
+
+  const onClick = () => {
+    if (user) {
+      askAboutProduct();
+      return;
+    }
+    const back = new URLSearchParams(params);
+    back.set("chat", "1");
+    navigate(`/login?redirect=${encodeURIComponent(`${path}?${back}`)}`);
+  };
+
+  return (
+    <button type="button" className="detail-chat-link" onClick={onClick}>
+      <Icon name="i-message" size={18} />
+      Chat với cửa hàng
+    </button>
   );
 }
 
@@ -327,6 +355,15 @@ function RentalForm({ product, path, sizeChart }) {
         </button>
         <button type="button" className="detail-btn detail-btn--primary" disabled={disabled} onClick={() => rent(true)}>Thuê ngay</button>
       </div>
+      {!isStaff && (
+        <Link
+          className="detail-fitting-btn"
+          to={`/fitting?product=${encodeURIComponent(product.slug)}${size ? `&size=${encodeURIComponent(size)}` : ""}`}
+        >
+          <Icon name="i-calendar" size={18} />
+          Đặt lịch thử
+        </Link>
+      )}
     </>
   );
 }

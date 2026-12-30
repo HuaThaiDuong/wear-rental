@@ -50,6 +50,7 @@ import com.rentwear.rental.RentalOrderItem;
 import com.rentwear.rental.RentalOrderStatus;
 import com.rentwear.rental.order.OrderMapper;
 import com.rentwear.security.SecurityConfig;
+import com.rentwear.security.TokenVersionService;
 
 // Lọc theo q, status, size, productId chạy bằng SQL của Postgres: kiểm ở state/h3/skills/check.sh, state/h5/skills/check.sh
 @WebMvcTest(value = InventoryController.class, properties = "app.jwt.secret=test-only-secret-rentwear-0123456789abcdef")
@@ -61,6 +62,9 @@ class InventoryServiceTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private TokenVersionService tokenVersionService;
 
     @MockitoBean
     private InventoryService mockService;

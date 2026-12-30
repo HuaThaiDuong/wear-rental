@@ -23,6 +23,7 @@
 
 .dash .messages-page--dashboard .messages-panel {
   flex: 1;
+  height: auto;
   min-height: 0;
 }
 
@@ -39,6 +40,33 @@
 
 .dash .messages-page--dashboard .messages-conversation {
   min-height: 0;
+}
+
+/* Số hội thoại chưa đọc cạnh mục "Tin nhắn" (DashboardLayout.jsx) */
+.dash .nav-count {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #b42318;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Menu thu gọn chỉ còn icon: số nằm ở góc icon */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .dash .nav-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+  }
 }
 
 .messages-heading {
@@ -103,7 +131,8 @@
 .messages-panel {
   display: grid;
   grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
-  min-height: 590px;
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(420px, calc(100dvh - 260px), 680px); /* cao cố định thì danh sách tin mới tự cuộn */
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 18px;
@@ -207,6 +236,20 @@
   font-size: 13px;
 }
 
+.messages-unread-only {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.messages-inbox .pager {
+  margin: 10px 0;
+}
+
 .messages-list {
   max-height: 500px;
   overflow-y: auto;
@@ -222,6 +265,10 @@
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+
+div.message-preview {
+  cursor: default;
 }
 
 .message-preview:hover,
@@ -361,8 +408,12 @@
 .messages-conversation {
   display: flex;
   min-width: 0;
-  min-height: 590px;
+  min-height: 0;
   flex-direction: column;
+}
+
+.messages-conversation > .messages-welcome {
+  flex: 1;
 }
 
 .conversation-header {
@@ -410,11 +461,12 @@
 .conversation-messages {
   display: flex;
   flex: 1;
-  min-height: 350px;
+  min-height: 0;
   flex-direction: column;
   gap: 15px;
   padding: 22px;
   overflow-y: auto;
+  overflow-anchor: none; /* ChatThread.jsx tự giữ vị trí khi tải tin cũ */
   background:
     radial-gradient(ellipse at top, rgba(238, 245, 237, 0.35), transparent 55%),
     #fcfcfb;
@@ -489,6 +541,10 @@
   color: var(--text);
 }
 
+.chat-product-card--off {
+  opacity: 0.7;
+}
+
 .chat-product-card__heading {
   color: var(--muted);
   font-size: 11px;
@@ -503,6 +559,7 @@
 }
 
 .chat-product-card__details > img,
+.conversation-product > img,
 .chat-product-card__placeholder {
   display: grid;
   flex: 0 0 58px;
@@ -522,19 +579,22 @@
   gap: 6px;
 }
 
-.chat-product-card__details strong {
+.chat-product-card__details strong,
+.conversation-product strong {
   overflow: hidden;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat-product-card__details b {
+.chat-product-card__details b,
+.conversation-product b {
   color: #a54127;
   font-size: 13px;
 }
 
-.chat-product-card__details small {
+.chat-product-card__details small,
+.conversation-product small {
   color: var(--muted);
   font-size: 10px;
   font-weight: 400;
@@ -550,9 +610,85 @@
   text-align: right;
 }
 
+.conversation-older {
+  align-self: center;
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white;
+  color: var(--green-900);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.conversation-older:disabled {
+  color: var(--muted);
+  cursor: wait;
+}
+
+/* Nút "Tin mới" nổi trên đáy danh sách, không chiếm chỗ */
+.conversation-new {
+  position: relative;
+  height: 0;
+}
+
+.conversation-new button {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  min-height: 34px;
+  padding: 0 16px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 999px;
+  background: var(--green-900);
+  box-shadow: 0 6px 18px rgba(9, 62, 6, 0.28);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Sản phẩm đính kèm, nằm trên ô nhập tới khi bấm gửi */
+.conversation-product {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f7faf6;
+}
+
+.conversation-product > span:not(.chat-product-card__placeholder) {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.conversation-product > button {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
 .conversation-composer {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
   padding: 13px 16px;
@@ -562,6 +698,7 @@
 
 .conversation-composer textarea {
   flex: 1;
+  min-width: 0;
   min-height: 42px;
   max-height: 120px;
   padding: 11px 13px;
@@ -569,6 +706,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   outline: 0;
+  font-family: inherit;
   font-size: 13px;
 }
 
@@ -607,7 +745,8 @@
   }
 
   .dash .messages-page--dashboard .messages-panel {
-    min-height: min(660px, calc(100dvh - 220px));
+    flex: none;
+    height: clamp(360px, calc(100dvh - 300px), 660px);
   }
 
   .messages-page {
@@ -630,16 +769,17 @@
   }
 
   .messages-panel {
-    display: block;
-    min-height: min(660px, calc(100dvh - 220px));
+    display: flex;
+    height: clamp(360px, calc(100dvh - 290px), 660px);
+    flex-direction: column;
     border-radius: 14px;
   }
 
-  .messages-panel--customer {
-    display: block;
-  }
-
   .messages-inbox {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
     border-right: 0;
   }
 
@@ -649,7 +789,7 @@
 
   .messages-conversation {
     display: none;
-    min-height: min(660px, calc(100dvh - 220px));
+    flex: 1;
   }
 
   .messages-panel.has-conversation .messages-conversation {
@@ -661,7 +801,7 @@
   }
 
   .messages-list {
-    max-height: min(500px, calc(100dvh - 360px));
+    max-height: none;
   }
 
   .conversation-header {
@@ -673,7 +813,6 @@
   }
 
   .conversation-messages {
-    min-height: 300px;
     padding: 15px 11px;
   }
 
