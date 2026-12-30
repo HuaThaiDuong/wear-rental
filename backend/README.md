@@ -1,70 +1,111 @@
-# RentWear – Backend
+# RentWear backend
 
-Java 21 · Spring Boot 4.1 · PostgreSQL 17 · Flyway · JPA
+REST API built with Java 21, Spring Boot 4.1, PostgreSQL 17, Flyway and JPA.
 
-## Chạy lần đầu
+## Run locally
 
-Cần có: **JDK 21**, **Docker Desktop** (đang bật). Không cần cài Maven, dùng `mvnw` có sẵn.
+You need JDK 21 and Docker Desktop (running). You do not need to install Maven, because `mvnw` downloads it.
 
 ```bash
-# 1. Bật database (chạy ở thư mục gốc của repo, nơi có docker-compose.yml)
+# In the root folder of the repo: start the database
 docker compose up -d
 
-# 2. Chạy backend
 cd backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
 
-Mở http://localhost:8080/api/health, thấy `{"status":"UP"}` là chạy được.
+On macOS or Linux, run `chmod +x mvnw` once.
 
-Trong IntelliJ: **File → Open** chọn thư mục `backend`, đợi tải xong thư viện, rồi bấm Run ở `RentWearApplication`.
+Open http://localhost:8080/api/health. The answer `{"status":"UP"}` means the backend works. Swagger UI is at
+http://localhost:8080/swagger-ui.html.
 
-## Kết nối database
+In IntelliJ: choose **File → Open**, select the `backend` folder, then run `RentWearApplication`.
+
+## Run the tests
+
+```bash
+./mvnw test                   # Windows: mvnw.cmd test
+```
+
+The tests do not need Docker or a database, and they do not run Flyway.
+
+## Local database
 
 | | |
 |---|---|
 | Host | `localhost:5432` |
 | Database | `rentwear` |
-| User / Password | `rentwear` / `rentwear` |
+| User / password | `rentwear` / `rentwear` |
 
-Xem bảng bằng IntelliJ (tab Database) hoặc DBeaver với thông tin trên.
+To start again with an empty database, run `docker compose down -v`, then `docker compose up -d`. This deletes all
+local data.
 
-## Cấu trúc
+## Configuration
 
-```
-src/main/java/com/rentwear/
-  RentWearApplication.java   chạy app
-  config/                    cấu hình chung (CORS...)
-  common/                    lỗi chung: ApiException, ErrorResponse, GlobalExceptionHandler
-  health/                    GET /api/health
-  <tính năng>/               mỗi tính năng 1 package, vd product/ gồm
-                             Product (Entity), ProductRepository, ProductService,
-                             ProductController, dto/
-src/main/resources/
-  application.yml            cấu hình
-  db/migration/              file SQL của Flyway
-```
+The settings are in [application.yml](src/main/resources/application.yml). The default profile is `dev`
+([application-dev.yml](src/main/resources/application-dev.yml)). A deployed server must set
+`SPRING_PROFILES_ACTIVE=prod` and `JWT_SECRET` (at least 32 characters).
 
-## Quy tắc database (Flyway)
+| Variable | Use |
+|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Database connection |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | Token signing key and lifetime (default 1440 minutes) |
+| `CORS_ALLOWED_ORIGINS` | Frontend addresses, separated by commas |
+| `FRONTEND_URL` | Used in email links and after a VNPay payment |
+| `PUBLIC_BASE_URL` | Public address of this backend, used for images and the VNPay return link |
+| `CLIENT_IP_HEADER` | Header with the real client IP when the app is behind a proxy |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME` | Create the first admin at startup if the email does not exist |
 
-Tên file: `V<số>__<mô_tả>.sql` (2 dấu gạch dưới). File SQL nằm ở 2 thư mục:
+### Optional keys
 
-| Thư mục | Chứa gì | Chạy ở đâu |
+The app runs without these keys. The feature is off until you add them.
+
+| Feature | Variables | Without the keys |
 |---|---|---|
-| `db/migration` | Chỉ `CREATE`/`ALTER` bảng, vd `V1__init.sql`, `V3__add_users.sql` | Mọi môi trường |
-| `db/seed` | Chỉ `INSERT` dữ liệu demo, vd `V2__seed_home.sql`, `V<số>__seed_<tên>.sql` | Chỉ profile `dev` |
+| VNPay sandbox payment | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` | Creating a payment link returns 503. Customers can still pay on pickup. |
+| Cloudinary upload | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Upload returns 503. Staff can still paste a link. |
+| Brevo email | `MAIL_API_KEY`, `MAIL_FROM` | No email is sent. In `dev`, the password reset link is written to the log. |
 
-- Máy dev mặc định chạy profile `dev` (có seed). Khi deploy đặt `SPRING_PROFILES_ACTIVE=prod` thì Flyway bỏ qua `db/seed`.
-- **Số version dùng chung cho cả 2 thư mục, không được trùng.** Vd V1 ở migration, V2 ở seed thì bảng mới tiếp theo phải là V3.
-  Trước khi tạo file mới, xem số lớn nhất ở **cả 2 thư mục** rồi cộng 1.
-- **Không sửa file đã merge vào main.** Cần đổi bảng hoặc dữ liệu thì tạo file mới với số tiếp theo.
-- Hibernate để `ddl-auto: validate`: Entity viết lệch so với bảng thì app báo lỗi ngay khi chạy.
-- Database trên máy bị rối thì làm lại từ đầu: `docker compose down -v` rồi `docker compose up -d`.
+On your machine, put them in `backend/secrets.local.properties`, one `NAME=value` per line. Git ignores this file. Never
+commit keys.
 
-## Quy ước API (theo API contract)
+## Packages
 
-- Mọi API bắt đầu bằng `/api`.
-- JSON dùng camelCase (`pricePerDay`), database dùng snake_case (`price_per_day`).
-- Tiền là số nguyên VND (`350000`).
-- Lỗi: ném `ApiException` trong Service, ví dụ `throw ApiException.notFound("Không tìm thấy sản phẩm");`
-  → API tự trả về `{ "code": "NOT_FOUND", "message": "Không tìm thấy sản phẩm" }`.
+All code is in `src/main/java/com/rentwear`. Each feature package has its controller, service, repository and `dto`
+classes.
+
+| Packages | Responsibility |
+|---|---|
+| `rental` | Availability, cart, orders, pickup, return, swap, extension |
+| `payment`, `voucher`, `policy` | VNPay and payment records, discount codes, rental rules |
+| `product`, `category`, `occasion`, `sizechart`, `media` | Catalogue, photos and videos |
+| `inventory`, `timeline`, `maintenance` | Physical pieces, booking calendar, cleaning and repair |
+| `auth`, `security`, `user`, `account` | Sign-in, access rules, profiles, account management |
+| `customer`, `fitting`, `messaging`, `review`, `wishlist` | Customer records, fittings, chat, reviews, saved products |
+| `mail`, `notification`, `job` | Email queue, notifications, background jobs |
+| `dashboard`, `report`, `contract`, `audit` | Dashboards, Excel report, PDF contract, audit log |
+| `store`, `health`, `common`, `config` | Store information, health check, shared code, settings |
+
+## Migrations
+
+File names are `V<number>__<description>.sql`, with two underscores. The files are in three folders:
+
+| Folder | Content | Runs in |
+|---|---|---|
+| `db/migration` | Tables, and base data that every environment needs (rental rules, occasions, store) | All environments |
+| `db/demo` | Demo catalogue: products, photos, sample counter orders, size charts, vouchers | All environments |
+| `db/seed` | Sample accounts and test data | `dev` only |
+
+- The three folders share one number sequence. The highest number now is **V26** (`V26__chat.sql`), so the next file is
+  V27. Check all three folders before you add a file.
+- Numbers 7, 8 and 22 are not used. Do not use them now, because Flyway expects new numbers to be higher.
+- Do not change a file that is already on `main`. Add a new file instead.
+- Hibernate uses `ddl-auto: validate`. The app does not start if an entity does not match its table.
+
+## API rules
+
+- Paths start with `/api`. JSON uses camelCase; the database uses snake_case.
+- Money is a whole number of VND.
+- For an error, throw `ApiException` in the service. The client receives `{ "code": "...", "message": "..." }`.
+
+The full list of endpoints is in Swagger UI: http://localhost:8080/swagger-ui.html.
