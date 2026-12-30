@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -194,8 +195,9 @@ public class OrderService {
         try {
             orderRepository.saveAndFlush(order);
         } catch (DataAccessException e) {
-            // Người khác vừa giữ cùng bộ (EXCLUDE ở DB). Transaction đã hỏng: chỉ ném lỗi, không chạy thêm SQL
-            if (isOverlap(e)) {
+            // Người khác vừa giữ cùng bộ (EXCLUDE ở DB). Hai đơn chèn đúng cùng lúc thì chờ nhau, Postgres báo deadlock
+            // thay vì trùng lịch. Transaction đã hỏng: chỉ ném lỗi, không chạy thêm SQL
+            if (isOverlap(e) || e instanceof ConcurrencyFailureException) {
                 throw new ApiException(HttpStatus.CONFLICT, "ITEMS_UNAVAILABLE",
                         "Đồ vừa có người khác đặt, vui lòng chọn lại");
             }

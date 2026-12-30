@@ -8,7 +8,8 @@ public enum CustomerRisk {
     MEDIUM,
     HIGH;
 
-    // Cùng luật với of(), để lọc và phân trang ngay trong SQL. Sửa một bên phải sửa bên kia (state/h7 check.sh so hai bên)
+    // Cùng luật với of(), để lọc và phân trang ngay trong SQL. Sửa một bên phải sửa bên kia
+    // (ListQueriesIntegrationTest.customers_everyFilterAndSort so hai bên)
     static final String SQL = """
             CASE WHEN no_show_count >= 2 OR damage_count >= 2 OR overdue_now THEN 'HIGH'
                  WHEN no_show_count >= 1 OR damage_count >= 1 OR late_return_count >= 1 THEN 'MEDIUM'

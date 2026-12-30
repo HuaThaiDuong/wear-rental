@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -80,8 +81,9 @@ public class SwapService {
             try {
                 orderItemRepository.saveAndFlush(line);
             } catch (DataAccessException e) {
-                // Đơn khác vừa giữ bộ này (EXCLUDE ở DB). Transaction đã hỏng: chỉ ném lỗi, không chạy thêm SQL
-                if (OrderService.isOverlap(e)) {
+                // Đơn khác vừa giữ bộ này (EXCLUDE ở DB), kể cả deadlock khi ghi đúng cùng lúc (xem OrderService.place).
+                // Transaction đã hỏng: chỉ ném lỗi, không chạy thêm SQL
+                if (OrderService.isOverlap(e) || e instanceof ConcurrencyFailureException) {
                     throw justTaken();
                 }
                 throw e;
