@@ -121,10 +121,10 @@ public class SecurityConfig {
                         // VNPay gọi IPN và đưa khách về return, không có token; PaymentService tự kiểm chữ ký
                         .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/ipn",
                                 "/api/payments/vnpay/return").permitAll()
-                        // Giỏ, đơn, yêu thích, lịch thử, mã giảm giá chỉ cho khách; phải đứng trước luật /api/me/**
+                        // Giỏ, đơn, yêu thích, lịch thử, mã giảm giá, chat chỉ cho khách; phải đứng trước luật /api/me/**
                         .requestMatchers("/api/me/cart", "/api/me/cart/**",
                                 "/api/me/orders", "/api/me/orders/**", "/api/me/wishlist/**",
-                                "/api/me/fittings/**", "/api/me/vouchers/**").hasRole("CUSTOMER")
+                                "/api/me/fittings/**", "/api/me/vouchers/**", "/api/me/chat/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/me", "/api/me/**").authenticated()
                         .requestMatchers("/api/staff/**").hasAnyRole("STAFF", "ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

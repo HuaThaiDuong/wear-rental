@@ -128,6 +128,18 @@ class SecurityConfigTest {
     }
 
     @Test
+    void chat_customerAndStoreHaveSeparatePaths() throws Exception {
+        call("/api/me/chat", tokenFor(Role.CUSTOMER)).andExpect(passedSecurity());
+        call("/api/me/chat/unread-count", tokenFor(Role.CUSTOMER)).andExpect(passedSecurity());
+        call("/api/staff/chats", tokenFor(Role.CUSTOMER)).andExpect(status().isForbidden());
+        for (Role role : new Role[] {Role.STAFF, Role.ADMIN}) {
+            call("/api/me/chat", tokenFor(role)).andExpect(status().isForbidden());
+            call("/api/staff/chats", tokenFor(role)).andExpect(passedSecurity());
+        }
+        mockMvc.perform(get("/api/me/chat")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void staff_canStillReachOwnProfileRules() throws Exception {
         // Luật giỏ/đơn đứng trước /api/me/** nhưng không chặn /api/me/password của nhân viên
         call("/api/me/password", tokenFor(Role.STAFF)).andExpect(passedSecurity());

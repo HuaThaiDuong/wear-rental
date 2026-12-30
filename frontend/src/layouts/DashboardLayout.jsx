@@ -1,12 +1,15 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import useUnreadCount from "../chat/useUnreadCount.js";
 import NotificationBell from "../components/NotificationBell.jsx";
 import "../styles/dashboard.css";
+import "../styles/messages.css";
 
 // Chép path SVG từ bản thiết kế
 const ICONS = {
   chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  message: <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-2 2v-6a7.5 7.5 0 1 1 17-3.5ZM8 11h.01M12 11h.01M16 11h.01" />,
   users: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -46,6 +49,7 @@ export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const isAdmin = user?.role === "ADMIN";
+  const [unreadChats, refreshUnread] = useUnreadCount("/staff/chats");
 
   // Cấu hình nhóm menu theo vai trò. end: chỉ sáng khi đúng đường dẫn (không sáng ở trang con)
   const groups = isAdmin
@@ -69,6 +73,7 @@ export default function DashboardLayout() {
           items: [
             { to: "/staff", label: "Khu nhân viên", icon: "list", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
+            { to: "/staff/messages", label: "Tin nhắn", icon: "message", count: unreadChats },
             { to: "/staff/fittings", label: "Lịch thử đồ", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
             { to: "/staff/customers", label: "Khách hàng", icon: "users" },
@@ -85,6 +90,7 @@ export default function DashboardLayout() {
           items: [
             { to: "/staff", label: "Tổng quan", icon: "chart", end: true },
             { to: "/staff/orders", label: "Đơn thuê", icon: "list" },
+            { to: "/staff/messages", label: "Tin nhắn", icon: "message", count: unreadChats },
             { to: "/staff/fittings", label: "Lịch thử đồ", icon: "list" },
             { to: "/staff/walk-in", label: "Tạo đơn tại quầy", icon: "list" },
             { to: "/staff/customers", label: "Khách hàng", icon: "users" },
@@ -137,6 +143,7 @@ export default function DashboardLayout() {
     if (pathname === "/staff/products") crumbTitle = "Sản phẩm";
     else if (pathname === "/staff/inventory") crumbTitle = "Kho đồ";
     else if (pathname === "/staff/orders") crumbTitle = "Đơn thuê";
+    else if (pathname === "/staff/messages") crumbTitle = "Tin nhắn";
     else if (pathname === "/staff/fittings") crumbTitle = "Lịch thử đồ";
     else if (pathname === "/staff/walk-in") crumbTitle = "Tạo đơn tại quầy";
     else if (pathname === "/staff/timeline") crumbTitle = "Lịch tồn kho";
@@ -176,6 +183,7 @@ export default function DashboardLayout() {
                 >
                   <DashIcon name={item.icon} />
                   <span className="t">{item.label}</span>
+                  {item.count > 0 && <span className="nav-count">{item.count}</span>}
                 </NavLink>
               ))}
             </div>
@@ -211,7 +219,7 @@ export default function DashboardLayout() {
           </header>
 
           <div className="page">
-            <Outlet />
+            <Outlet context={{ refreshUnread }} />
           </div>
         </div>
       </div>

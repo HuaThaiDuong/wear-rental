@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { api } from "../../api/client.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { useCart } from "../../cart/CartContext.jsx";
+import { useChatWidget } from "../../chat/ChatWidgetContext.jsx";
 import Icon from "../../components/Icon.jsx";
 import ProductCard from "../../components/ProductCard.jsx";
 import ProductReviews from "../../components/reviews/ProductReviews.jsx";
@@ -100,6 +101,7 @@ function ProductDetail({ slug }) {
           ) : (
             <p className="detail-soldout">Tạm hết đồ</p>
           )}
+          <ChatButton product={product} path={path} />
         </div>
       </div>
 
@@ -113,6 +115,51 @@ function ProductDetail({ slug }) {
       <Policies />
       <SimilarProducts product={product} />
     </main>
+  );
+}
+
+// Mở khung chat với sản phẩm này nằm sẵn trên ô nhập. Chưa đăng nhập thì đăng nhập rồi về lại đây (?chat=1)
+function ChatButton({ product, path }) {
+  const { user } = useAuth();
+  const { openChat } = useChatWidget();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const openRequested = params.get("chat") === "1";
+
+  const askAboutProduct = () => openChat({
+    id: product.id,
+    name: product.name,
+    thumbnailUrl: product.media.find((m) => m.type === "IMAGE")?.url,
+    pricePerDay: product.pricePerDay,
+  });
+
+  useEffect(() => {
+    if (!openRequested || !user) return;
+    if (user.role === "CUSTOMER") askAboutProduct();
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("chat");
+      return next;
+    }, { replace: true });
+  }, [openRequested, user]);
+
+  if (user && user.role !== "CUSTOMER") return null;
+
+  const onClick = () => {
+    if (user) {
+      askAboutProduct();
+      return;
+    }
+    const back = new URLSearchParams(params);
+    back.set("chat", "1");
+    navigate(`/login?redirect=${encodeURIComponent(`${path}?${back}`)}`);
+  };
+
+  return (
+    <button type="button" className="detail-chat-link" onClick={onClick}>
+      <Icon name="i-message" size={18} />
+      Chat với cửa hàng
+    </button>
   );
 }
 

@@ -43,8 +43,10 @@ import WishlistPage from "./pages/account/WishlistPage.jsx";
 import AdminReviewsPage from "./pages/admin/AdminReviewsPage.jsx";
 import MyRentalDetailPage from "./pages/account/MyRentalDetailPage.jsx";
 import MyFittingsPage from "./pages/account/MyFittingsPage.jsx";
+import MessagesPage from "./pages/account/MessagesPage.jsx";
 import FittingPage from "./pages/fitting/FittingPage.jsx";
 import StaffFittingsPage from "./pages/staff/StaffFittingsPage.jsx";
+import StaffMessagesPage from "./pages/staff/StaffMessagesPage.jsx";
 import PaymentPage from "./pages/payment/PaymentPage.jsx";
 import PaymentResultPage from "./pages/payment/PaymentResultPage.jsx";
 import CartPage from "./pages/cart/CartPage.jsx";
@@ -93,6 +95,7 @@ export default function App() {
               <Route path="/account/rentals" element={<MyRentalsPage />} />
               <Route path="/account/wishlist" element={<WishlistPage />} />
               <Route path="/account/fittings" element={<MyFittingsPage />} />
+              <Route path="/account/messages" element={<MessagesPage />} />
               <Route path="/fitting" element={<FittingPage />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
@@ -126,6 +129,7 @@ export default function App() {
               <Route path="inventory" element={<StaffInventoryPage />} />
               <Route path="orders" element={<StaffOrderListPage />} />
               <Route path="fittings" element={<StaffFittingsPage />} />
+              <Route path="messages" element={<StaffMessagesPage />} />
               <Route path="orders/:id" element={<StaffOrderDetailPage />} />
               <Route path="walk-in" element={<WalkInOrderPage />} />
               <Route path="timeline" element={<TimelinePage />} />
