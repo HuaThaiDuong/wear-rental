@@ -25,9 +25,12 @@ In IntelliJ: choose **File → Open**, select the `backend` folder, then run `Re
 
 ```bash
 ./mvnw test                   # Windows: mvnw.cmd test
+./mvnw verify                 # tests + coverage report in target/site/jacoco/index.html
 ```
 
-The tests do not need Docker or a database, and they do not run Flyway.
+The integration tests need Docker. They start their own PostgreSQL 17 container and run all Flyway migrations on it, so
+they never touch your local database. Without Docker, `test` skips them, and `verify` fails because coverage drops below
+the minimum.
 
 ## Local database
 
