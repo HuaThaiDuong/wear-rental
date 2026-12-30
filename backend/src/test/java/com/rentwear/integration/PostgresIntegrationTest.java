@@ -274,14 +274,28 @@ abstract class PostgresIntegrationTest {
     }
 
     protected Reply post(String path, Account as, Object body) throws Exception {
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(HttpMethod.POST, path);
+        return call(HttpMethod.POST, path, as, body);
+    }
+
+    protected Reply call(HttpMethod method, String path, Account as, Object body) throws Exception {
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, path);
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }
         return send(request, as);
     }
 
-    private Reply send(MockHttpServletRequestBuilder request, Account as) throws Exception {
+    /** POST /api/auth/**: các API này đếm số lần theo IP, nên mỗi lần gọi từ một IP khác. */
+    protected Reply postFromNewIp(String path, Object body) throws Exception {
+        int n = next();
+        return send(MockMvcRequestBuilders.post(path).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body)).with(request -> {
+                    request.setRemoteAddr("10.23." + n / 250 + "." + (n % 250 + 1));
+                    return request;
+                }), null);
+    }
+
+    protected Reply send(MockHttpServletRequestBuilder request, Account as) throws Exception {
         if (as != null) {
             request.header(HttpHeaders.AUTHORIZATION, "Bearer " + as.token());
         }
@@ -344,6 +358,13 @@ abstract class PostgresIntegrationTest {
                 "vnp_ResponseCode", "00",
                 "vnp_TransactionStatus", "00",
                 "vnp_TransactionNo", "1400" + next()));
+        return sign(params);
+    }
+
+    /** Ký (hoặc ký lại) bằng khóa thật của app trong test. */
+    protected Map<String, String> sign(Map<String, String> unsigned) throws Exception {
+        Map<String, String> params = new TreeMap<>(unsigned);
+        params.remove("vnp_SecureHash");
         String data = params.entrySet().stream()
                 .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.US_ASCII))
                 .collect(Collectors.joining("&"));
