@@ -150,12 +150,23 @@ class ChatControllerTest {
 
     @Test
     void emptyOrTooLongContent_400() throws Exception {
-        for (String body : new String[] {"{}", content(""), content(" \\n\\t "), content("\\u0000"),
+        for (String body : new String[] {"{}", content(""), content(" \\n\\t "),
                 content("a".repeat(2001))}) {
             mockMvc.perform(postJson("/api/me/chat/messages", body).with(as(Role.CUSTOMER)))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
             mockMvc.perform(postJson("/api/staff/chats/5/messages", body).with(as(Role.STAFF)))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        verifyNoInteractions(service);
+    }
+
+    /** Từ chối, không lặng lẽ bỏ ký tự 0 rồi gửi phần còn lại. */
+    @Test
+    void nullCharacter_400() throws Exception {
+        for (String path : new String[] {"/api/me/chat/messages", "/api/staff/chats/5/messages"}) {
+            mockMvc.perform(postJson(path, content("a\\u0000b"))
+                    .with(as(path.startsWith("/api/me") ? Role.CUSTOMER : Role.STAFF)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("BAD_REQUEST"));
         }
         verifyNoInteractions(service);
     }
